@@ -208,6 +208,7 @@ body.picking .sheet svg{cursor:crosshair}
 .startcard{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:32px 36px;max-width:420px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--fg)}
 .startcard svg{color:var(--accent)}.startcard h2{margin:0;font-size:18px}.startcard p{margin:0;font-size:13px;color:var(--muted)}
 .startcard .need{font-size:11px}
+.startcard label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
 body.nofile .vtools>*,body.nofile .titlewrap,body.nofile #metaBtn,body.nofile #optBtn{visibility:hidden}body.nofile .side>*{display:none!important}
 #startRecent{width:100%;margin-top:8px;border-top:1px solid var(--line);padding-top:12px;text-align:left}#startRecent h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 #startRecent button{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;border:0;border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;color:var(--fg);cursor:pointer;text-align:left}#startRecent button:hover,#startRecent button:focus-visible{background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -379,17 +380,6 @@ body.zooming .sheet svg:active{cursor:crosshair}
 .csum{padding:10px 16px;font-size:13px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .csum label{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .cbody{overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0}
-.side:has(> #autoTagPanel:not([hidden])) > :not(#autoTagPanel){visibility:hidden}
-.auto-tag-list{margin:0;padding:8px 12px 12px 36px}
-.auto-tag-list li{padding:8px 6px;border-bottom:1px solid var(--line)}
-.auto-tag-list li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
-.auto-tag-list li[aria-current="true"]{background:color-mix(in srgb,var(--accent) 9%,var(--panel));border-radius:6px}
-.auto-tag-list p{margin:3px 0 8px;overflow-wrap:anywhere;white-space:pre-line}
-.auto-tag-list .need,.auto-tag-controls{font-size:12px}
-.auto-tag-controls{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px}
-.auto-tag-controls label{display:inline-flex;align-items:center;gap:4px}
-.auto-tag-controls .btn{padding:3px 7px}
-.auto-tag-actions{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--panel);border-top:1px solid var(--line);z-index:1}
 .ci{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;cursor:pointer}
 .ci:hover{border-color:var(--muted)}
 .ci.on{border-color:var(--accent)}
@@ -552,7 +542,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
         <span hidden><button class="btn" id="zBack">Back</button><button class="btn" id="zBackward">Backward</button><button class="btn" id="zForward">Forward</button><button class="btn" id="zFront">Front</button></span>
         <span class="sep" id="stackSep" hidden></span>
         <button class="btn" id="contrastBtn" title="Check fonts, characters and contrast">Check</button>
-        <button class="btn" id="autoTagBtn" type="button" aria-controls="autoTagPanel" aria-expanded="false" disabled>Auto-tag</button>
+        <button class="btn" id="autoTagBtn" type="button" disabled>Auto-tag</button>
         <span class="crumbs" id="crumbs"></span>
       </div>
       <div class="stage" id="stage">
@@ -563,6 +553,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
           <h2>Import a PDF to start tagging</h2>
           <p>Drop a PDF anywhere in this window, or choose one.</p>
           <button type="button" class="btn primary" id="chooseBtn">Choose PDF</button>
+          <label><input type="checkbox" id="autoTagOnImport" autocomplete="off"> Auto-tag on import</label>
           <p class="need">Your file stays in this browser. Nothing is uploaded.</p>
           <div id="startRecent" hidden></div>
         </div></div>
@@ -645,19 +636,6 @@ body.zooming .sheet svg:active{cursor:crosshair}
         <div class="csum" id="csum"></div>
         <div class="cbody" id="cbody"></div>
       </div>
-      <section class="cpanel" id="autoTagPanel" aria-labelledby="autoTagTitle" hidden>
-        <div class="chead"><h2 id="autoTagTitle" tabindex="-1">Review suggested tags</h2><button class="btn" type="button" id="autoTagClose">Close</button></div>
-        <div class="csum">
-          <span>Review the reading order from top to bottom. Change tags, move items, or uncheck items to leave their text untagged.</span>
-          <span id="autoTagStatus" role="status"></span>
-        </div>
-        <ol class="auto-tag-list" id="autoTagList" aria-label="Suggested reading order"></ol>
-        <div class="auto-tag-actions">
-          <button class="btn primary" type="button" id="autoTagApply">Apply tags</button>
-          <button class="btn" type="button" id="autoTagRefresh" hidden>Regenerate suggestions</button>
-          <button class="btn" type="button" id="autoTagDiscard">Discard suggestions</button>
-        </div>
-      </section>
     </aside>
   </div>
 </div>
@@ -741,7 +719,7 @@ const NAMES = { Label:"Form label", Field:"Form field and label", Image:"Image",
 /* ---------- state ---------- */
 const S = {
   name:"", bytes:null, pdf:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null,
-  cur:0, scale:1, fit:"w", sample:false, renderTask:null, zc:[], hide:false, preview:false, previewPdf:null, previewDirty:true, autoTags:null,
+  cur:0, scale:1, fit:"w", sample:false, renderTask:null, zc:[], hide:false, preview:false, previewPdf:null, previewDirty:true,
 };
 let uidN = 0; const uid = () => "n" + (++uidN);
 const mkNode = (tag, units = [], kids = []) => ({ id:uid(), tag, units, kids, alt:"", colspan:1, rowspan:1, scope:tag === "TH" ? "Column" : "", lang:"", exp:"", numbering:"" });
@@ -1292,15 +1270,6 @@ function drawOverlay(pi){
     for (const it of pageIssues(pi)){ const [x, y] = vrect(it.b, vp); const g = mk("g", { class:"ov-err", transform:`translate(${x - 9},${y + 1})` }, gi); const t = mk("title", {}, g); t.textContent = it.msg + ($("cpanel").hidden ? " · click to select it" : " · click to see it in Check");
       mk("circle", { cx:0, cy:0, r:7 }, g); const tx = mk("text", { x:0, y:3.5, "text-anchor":"middle" }, g); tx.textContent = "!";
       g.addEventListener("pointerdown", e => e.stopPropagation()); g.addEventListener("pointerup", e => e.stopPropagation()); g.addEventListener("click", e => { e.stopPropagation(); if ($("cpanel").hidden) fixIssue(it.key, e); else showIssue(it.key); }); } }
-  if (!$("autoTagPanel").hidden && S.autoTags?.version === autoTagVersion()){
-    const item = S.autoTags.active;
-    if (item?.page === pi) for (const id of item.ids){
-      const u = S.units.get(id);
-      if (!u?.bbox) continue;
-      const [x, y, w, h] = vrect(u.bbox, vp);
-      mk("rect", { class:"ov-sel", x, y, width:w, height:h, "pointer-events":"none" }, ov);
-    }
-  }
   if (!S.hide && !S.preview) for (const a of S.opts.anchors || []){ const d = anchorDest(a); if (d.page !== pi) continue; const [x, y] = toView(d.x, d.y, vp);
     const g = mk("g", { class:"ov-anc", transform:`translate(${x - 6},${y - 2})` }, ov); const t = mk("title", {}, g); t.textContent = "Anchor: " + a.name;
     mk("circle", { cx:0, cy:0, r:8 }, g); const tx = mk("text", { x:0, y:4, "text-anchor":"middle" }, g); tx.textContent = "⚓"; }
@@ -1815,7 +1784,6 @@ function moveSelUI(on){ ["selInfo", "colorRow", "selActs"].forEach(id => { const
 /* Edit PDF opens a session: Done keeps the changes, Cancel changes puts the file back as it was */
 function cancelEdits(){ if (S.editSnap == null) return setEditMode(false); const st = S.editSnap; setEditMode(false); restore(st); record(); toast("Edits canceled. Undo brings them back."); }
 function setEditMode(on){ S.editMode = on; moveSelUI(on); if (on) S.editSnap = snapState(); else S.editSnap = null;
-  if (on) hideAutoTagReview();
   $("editBtn").textContent = on ? "Confirm changes & exit" : "✎ Edit PDF"; $("editBtn").title = on ? "Keep your edits and go back to tagging (E)" : "Edit PDF (E): move, resize, crop, retype, add images, text and shapes"; $("editCancel").hidden = !on; queueMicrotask(updAlign); if (on && S.preview) togglePreview(); $("tsecT").textContent = on ? "Edit selection" : "Tag selection"; $("editBtn").classList.toggle("on", on); $("editBtn").setAttribute("aria-pressed", on); $("editBar").hidden = !on; document.body.classList.toggle("editing", on);
   if (on){ if (S.zoomTool) setZoomTool(false); S.esel = []; S.sel.clear(); S.rows.clear(); S.focus = null; toast("Drag to move. Drag a corner to resize, Option-drag a corner to crop. Double-click text to type in it. E or Esc to finish.", 5000); } else S.esel = []; renderAll(); }
 
@@ -2610,10 +2578,8 @@ function toLines(us){
   return lines;
 }
 
-/* ---------- auto-tagging suggestions ---------- */
-const AUTO_TAG_TYPES = [["P", "Paragraph"], ...Array.from({ length:6 }, (_, i) => [`H${i + 1}`, `Heading ${i + 1}`])];
+/* ---------- auto-tagging ---------- */
 const autoTagTopDown = (a, b) => a.top - b.top || a.left - b.left;
-const autoTagVersion = () => `${S.chg}|${S.docLang}`;
 
 function autoTagRuns(page){
   const runs = [];
@@ -2706,9 +2672,50 @@ function autoTagReadingOrder(page, lines, bodySize, rtl){
   return ordered;
 }
 
-function autoTagSuggestions(){
-  const tagged = new Set();
-  walk(n => n.units.forEach(id => tagged.add(id)));
+function autoTagPromotions(nodes, pages, bodySize, rtl){
+  const linesByPage = pages.map(({ runs }) => autoTagLines(runs.slice(), rtl));
+  const byUnit = new Map();
+  linesByPage.forEach((lines, page) => lines.forEach(line => {
+    line.page = page;
+    line.ids.forEach(id => byUnit.set(id, line));
+  }));
+  const promotions = [], existingHeadings = [];
+  const sections = new Set([null]);
+  for (const { n, p } of nodes){
+    if (n.tag === "Sect" && sections.has(p)) sections.add(n);
+    if (/^H[1-6]$/.test(n.tag)){
+      const line = allUnits(n).map(id => byUnit.get(id)).find(Boolean);
+      existingHeadings.push({ tag:n.tag, size:line?.size });
+      continue;
+    }
+    // Only body paragraphs at the top level or in sections can become headings.
+    if (n.tag !== "P" || !sections.has(p) || n.kids.some(k => k.tag !== "Link")) continue;
+    const ids = allUnits(n);
+    if (ids.some(id => S.units.get(id)?.kind !== "text")) continue;
+    const line = ids.map(id => byUnit.get(id)).find(Boolean);
+    if (!line || ids.some(id => byUnit.has(id) && byUnit.get(id) !== line)) continue;
+    const own = new Set(ids);
+    if (!line.ids.every(id => own.has(id))) continue;
+    const large = line.size >= bodySize * 1.25 && line.size - bodySize >= 2;
+    const bold = line.bold && line.size >= bodySize * 1.15 && line.size - bodySize >= 1.5;
+    if (!large && !bold) continue;
+    const text = textOf(ids) || line.text;
+    if (text.length > 105 || !/\p{L}/u.test(text) || /[.!?,;:]$/.test(text)) continue;
+    let before = Infinity, after = Infinity;
+    for (const other of linesByPage[line.page]){
+      if (other === line || other.right <= line.left || other.left >= line.right) continue;
+      if (other.top <= line.top) before = Math.min(before, line.top - other.bottom);
+      else after = Math.min(after, other.top - line.bottom);
+    }
+    if (Math.min(before, after) < bodySize * 0.15 || Math.max(before, after) < bodySize * 0.45) continue;
+    promotions.push({ node:n, page:line.page, top:line.top, size:line.size });
+  }
+  return { promotions, existingHeadings };
+}
+
+function autoTagPlan(){
+  const nodes = flat();
+  const tagged = new Set(nodes.flatMap(({ n }) => n.units));
   const pages = S.pages.map(page => ({ page, runs:autoTagRuns(page) }));
   const fontWeights = new Map();
   let weight = 0, boldWeight = 0;
@@ -2735,123 +2742,45 @@ function autoTagSuggestions(){
         Math.abs(line.size - prev.size) <= bodySize * 0.18 &&
         Math.abs(rtl ? line.right - prev.right : line.left - prev.left) <= bodySize * 1.2 &&
         !/^\s*(?:[•●▪◦]|\(?\d{1,3}[.)]\s)/.test(line.text);
-      if (join){ block.ids.push(...line.ids); block.text += "\n" + line.text; }
+      if (join) block.ids.push(...line.ids);
       else {
-        block = { id:blocks.length, page:page.i, ids:line.ids.slice(), text:line.text, size:line.size, heading, include:true };
+        block = { page:page.i, top:line.top, ids:line.ids.slice(), size:line.size, heading, tag:"P" };
         blocks.push(block);
       }
     });
   }
+  const { promotions, existingHeadings } = autoTagPromotions(nodes, pages, bodySize, rtl);
+  const headings = [...blocks.filter(b => b.heading), ...promotions];
+  const title = existingHeadings.some(h => h.tag === "H1") ? null : headings
+    .filter(h => h.page === 0 && h.top <= S.pages[0].h * 0.3 && h.size >= bodySize * 1.35)
+    .sort((a, b) => b.size - a.size || a.top - b.top)[0];
+  const similar = (a, b) => Math.abs(a - b) <= Math.max(0.75, a * 0.05);
   const headingSizes = [];
-  for (const size of blocks.filter(b => b.heading).map(b => b.size).sort((a, b) => b - a)){
-    if (headingSizes.every(s => Math.abs(s - size) > Math.max(0.75, s * 0.05))) headingSizes.push(size);
+  for (const heading of headings.filter(h => h !== title).sort((a, b) => b.size - a.size)){
+    if (!headingSizes.some(size => similar(size, heading.size))) headingSizes.push(heading.size);
   }
-  for (const block of blocks){
-    if (!block.heading){ block.tag = "P"; continue; }
-    const level = headingSizes.findIndex(s => Math.abs(s - block.size) <= Math.max(0.75, s * 0.05)) + 1;
-    block.tag = `H${Math.min(level, 6)}`;
+  for (const heading of headings){
+    const matching = existingHeadings.find(h => h.tag !== "H1" && similar(h.size, heading.size));
+    const level = headingSizes.findIndex(size => similar(size, heading.size)) + 2;
+    heading.tag = heading === title ? "H1" : matching?.tag || `H${Math.min(level, 6)}`;
   }
-  return blocks;
-}
-
-function syncAutoTagReview(){
-  const draft = S.autoTags;
-  const open = !$("autoTagPanel").hidden;
-  const button = $("autoTagBtn");
-  button.disabled = !S.pages.length || !!S.editMode;
-  button.textContent = draft ? "Review tags" : "Auto-tag";
-  button.setAttribute("aria-expanded", String(open));
-  if (!open || !draft) return;
-  const stale = draft.version !== autoTagVersion();
-  const count = draft.items.filter(item => item.include).length;
-  $("autoTagStatus").textContent = stale ? "The PDF changed. Regenerate suggestions to continue." :
-    `${count} of ${draft.items.length} suggestions selected`;
-  $("autoTagApply").disabled = stale || count === 0;
-  $("autoTagRefresh").hidden = !stale;
-  $("autoTagList").inert = stale;
-}
-
-function renderAutoTagList(){
-  const draft = S.autoTags;
-  $("autoTagList").innerHTML = draft.items.map((item, index) => {
-    const label = `suggestion ${index + 1}`;
-    const options = AUTO_TAG_TYPES.map(([value, name]) => `<option value="${value}"${value === item.tag ? " selected" : ""}>${name}</option>`).join("");
-    return `<li data-auto-tag="${item.id}"${draft.active === item ? ' aria-current="true"' : ""}>
-      <div class="need">Page ${item.page + 1}</div><p id="suggested-text-${item.id}">${esc(item.text)}</p>
-      <div class="auto-tag-controls">
-        <label><input type="checkbox" data-review="include" aria-label="Include ${label}"${item.include ? " checked" : ""}> Include</label>
-        <select class="langsel" data-review="tag" aria-label="Tag for ${label}">${options}</select>
-        <button class="btn" type="button" data-review="show" aria-label="Show ${label} on page" aria-describedby="suggested-text-${item.id}">Show</button>
-        <button class="btn" type="button" data-review="up" aria-label="Move ${label} up"${index === 0 ? " disabled" : ""}>↑</button>
-        <button class="btn" type="button" data-review="down" aria-label="Move ${label} down"${index === draft.items.length - 1 ? " disabled" : ""}>↓</button>
-      </div></li>`;
-  }).join("");
-  syncAutoTagReview();
-}
-
-function hideAutoTagReview(){
-  if ($("autoTagPanel").hidden) return;
-  $("autoTagPanel").hidden = true;
-  syncAutoTagReview();
-  drawOverlays();
-}
-
-function resetAutoTagReview(){
-  S.autoTags = null;
-  hideAutoTagReview();
-  $("autoTagList").replaceChildren();
-  syncAutoTagReview();
-}
-
-function openAutoTagReview(regenerate = false){
-  if (!S.pages.length || !$("busy").hidden) return;
-  if (S.editMode){ toast("Finish Edit PDF to review the suggested tags."); return; }
-  if (!S.autoTags || regenerate){
-    const items = autoTagSuggestions();
-    if (!items.length){
-      resetAutoTagReview();
-      toast("No untagged text to suggest. Image-only pages need a text layer first.");
-      $("autoTagBtn").focus();
-      return;
-    }
-    S.autoTags = { items, version:autoTagVersion(), active:null };
-    $("autoTagPanel").scrollTop = 0;
-  }
-  if (S.preview) togglePreview();
-  $("cpanel").hidden = true;
-  $("backCheck").hidden = true;
-  $("opanel").hidden = true;
-  S.showContrast = false;
-  $("autoTagPanel").hidden = false;
-  renderAutoTagList();
-  drawOverlays();
-  $("autoTagTitle").focus({ preventScroll:true });
-}
-
-function moveAutoTag(item, direction){
-  const items = S.autoTags.items;
-  const index = items.indexOf(item), next = index + direction;
-  if (next < 0 || next >= items.length) return;
-  items.splice(index, 1);
-  items.splice(next, 0, item);
-  renderAutoTagList();
-  const row = $("autoTagList").querySelector(`[data-auto-tag="${item.id}"]`);
-  const action = row.querySelector(`[data-review="${direction < 0 ? "up" : "down"}"]`);
-  (action.disabled ? row.querySelector('[data-review="show"]') : action).focus();
-  $("autoTagStatus").textContent = `Moved suggestion to position ${next + 1} of ${items.length}.`;
+  return { blocks, promotions };
 }
 
 function applyAutoTags(){
-  const draft = S.autoTags;
-  if (!draft || draft.version !== autoTagVersion() || S.editMode){ syncAutoTagReview(); return; }
-  const chosen = draft.items.filter(item => item.include);
-  if (!chosen.length) return;
-  const added = chosen.map(item => {
+  const { blocks, promotions } = autoTagPlan();
+  if (!blocks.length && !promotions.length){
+    toast("No new tags or heading changes found.");
+    return false;
+  }
+  const added = blocks.map(item => {
     const node = mkNode(item.tag, item.ids.slice());
     if (item.ids.length > 1) node.unitOrder = item.ids.slice();
     return node;
   });
-  // Interleave new tags by position while preserving both the review order and the existing tree.
+  for (const { node, tag } of promotions) node.tag = tag;
+
+  // Insert new nodes by position and retain the relative order of existing nodes.
   const existing = S.tree, merged = [];
   let i = 0;
   for (const node of added){
@@ -2859,24 +2788,29 @@ function applyAutoTags(){
     merged.push(node);
   }
   S.tree = merged.concat(existing.slice(i));
-  for (const node of added){
-    const column = colOfNode(node);
-    // Column grouping must not override an explicitly reviewed position.
-    if (column) column.out = [...new Set([...(column.out || []), ...node.units])];
-  }
-  S.focus = null;
-  S.enter = S.iso = S.trange = null;
-  S.sel.clear(); S.rows.clear();
-  resetAutoTagReview();
-  after();
-  $("autoTagBtn").focus();
-  toast(`Applied ${added.length} suggested ${added.length === 1 ? "tag" : "tags"}. Undo restores the previous tag tree.`);
-}
 
-function reviewBeforeExport(){
-  if (!S.autoTags) return false;
-  openAutoTagReview();
-  if (!S.editMode) toast("Apply or discard the suggested tags before exporting.");
+  const changedTags = [...promotions.map(({ node }) => node), ...added];
+  const selected = changedTags.find(n => n.tag === "H1") || changedTags[0];
+  const parents = (chainOf(selected.id) || []).slice(0, -1);
+  parents.forEach(n => S.open.add(n.id));
+  S.focus = selected.id;
+  S.enter = parents.at(-1)?.id || null;
+  S.iso = S.trange = null;
+  S.rows = new Set([selected.id]);
+  S.sel = new Set(allUnits(selected));
+  if (S.preview) togglePreview();
+  $("cpanel").hidden = $("opanel").hidden = $("backCheck").hidden = true;
+  S.showContrast = false;
+  if (osecC()) setOsec(false);
+  if (S.view === "content") document.querySelector('.order-head [data-v="tags"]').click();
+  after();
+  scrollRow(selected.id);
+  const unit = S.units.get([...S.sel][0]);
+  if (unit) scrollToUnit(unit);
+  const summary = [];
+  if (added.length) summary.push(`Added ${added.length} ${added.length === 1 ? "tag" : "tags"}.`);
+  if (promotions.length) summary.push(`Changed ${promotions.length} ${promotions.length === 1 ? "paragraph to a heading" : "paragraphs to headings"}.`);
+  toast(summary.join(" ") + " Undo restores the previous tags.", 5000);
   return true;
 }
 
@@ -3235,7 +3169,7 @@ function wireObjDet(li, n){
 const LIST_TYPES = [["Bulleted", [["Disc", "• Disc"], ["Circle", "○ Circle"], ["Square", "■ Square"]]], ["Numbered", [["Decimal", "1, 2, 3 (numbers)"], ["UpperRoman", "I, II, III"], ["LowerRoman", "i, ii, iii"], ["UpperAlpha", "A, B, C"], ["LowerAlpha", "a, b, c"]]], ["Other", [["None", "No bullets or numbers"]]]];
 const listTypeName = v => LIST_TYPES.flatMap(g => g[1]).find(x => x[0] === v)?.[1] || "";
 const listTypeOptions = v => `<option value="" ${v ? "" : "selected"}>Not set</option>` + LIST_TYPES.map(([g, opts]) => `<optgroup label="${g}">${opts.map(([k, t]) => `<option value="${k}" ${k === v ? "selected" : ""}>${t}</option>`).join("")}</optgroup>`).join("");
-function renderAll(){ updTitleShow(); computeStructWarn(); drawOverlays(); renderSel(); renderOrder(); renderFoot(); syncAutoTagReview(); }
+function renderAll(){ updTitleShow(); computeStructWarn(); drawOverlays(); renderSel(); renderOrder(); renderFoot(); $("autoTagBtn").disabled = !S.pages.length || !!S.editMode; }
 function renderCrumbs(){
   const box = $("crumbs"); if (S.enter && !findNode(S.enter)) S.enter = null;
   const ch = S.enter ? chainOf(S.enter) : [];
@@ -4232,14 +4166,13 @@ ${creator ? `<xmp:CreatorTool>${xmlEsc(creator)}</xmp:CreatorTool>` : ""}<xmp:Mo
   return await doc.save({ useObjectStreams:false });
 }
 async function exportPDF(){
-  if (reviewBeforeExport()) return;
   const btn = $("saveBtn"); btn.disabled = true; const label = btn.textContent; btn.textContent = "Exporting…";
   try { const bytes = await buildOutput(); await deliver((S.name.replace(/\.pdf$/i, "") || "document") + "-tagged.pdf", bytes); }
   catch (e){ console.error(e); toast("Could not export: " + (e.message || e), 5000); }
   finally { btn.disabled = false; btn.textContent = label; }
 }
 /* a copy for Illustrator or InDesign: same look, with each paragraph's text rebuilt as one text object */
-async function exportLayout(){ if (reviewBeforeExport()) return; toast("Building the layout copy…");
+async function exportLayout(){ toast("Building the layout copy…");
   try { const bytes = await buildOutput({ layout:true }); await deliver((S.name.replace(/\.pdf$/i, "") || "document") + "-layout.pdf", bytes); }
   catch (e){ console.error(e); toast("Could not export: " + (e.message || e), 5000); } }
 async function deliver(fname, bytes){
@@ -4264,7 +4197,6 @@ async function loadPDF(bytes, name, opts = {}){
     try { doc = await PDFDocument.load(bytes, { updateMetadata:false }); }
     catch (e){ if (/encrypt/i.test(String(e))) throw new Error("This PDF is password protected. Remove its security in Acrobat, then import it again."); throw e; }
     const pdf = await (await getDoc({ data:bytes.slice() })).promise;
-    resetAutoTagReview();
     S.pdf?.destroy?.(); S.previewPdf?.destroy?.(); S.views = []; $("pagesBox").replaceChildren();
     S.fontReg = new Map();
     Object.assign(S, { name, bytes, pdf, fileKey:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, cur:0, fit:"w", zc:[], previewPdf:null, previewDirty:true, sample:!!opts.sample });
@@ -4309,8 +4241,14 @@ async function loadPDF(bytes, name, opts = {}){
     applySplits(); syncAdds(); syncObjs();
     S.open.clear(); S.enter = null; S.iso = null; S.fix = {}; S.actual = {}; S.contrast = null; S.showContrast = false; $("cpanel").hidden = true; S.fileKey = await fileKey(bytes); S.savedWork = workState();
     const restored = !opts.sample && loadSavedWork(opts.recent);
-    renderAll(); resetHistory(); showStart?.(); recentAdd();
-    if (kept && !restored) toast(`Kept ${kept} existing tag${kept > 1 ? "s" : ""}. Use Clear all to start over.`, 4000);
+    resetHistory(); showStart?.();
+    if (opts.autoTag && !opts.sample && !restored){
+      if (!applyAutoTags()) renderAll();
+    } else {
+      renderAll();
+      if (kept && !restored) toast(`Kept ${kept} existing tag${kept > 1 ? "s" : ""}. Use Clear all to start over.`, 4000);
+    }
+    recentAdd();
   } catch (e){
     console.error(e); toast(e.message || "Could not import this PDF.", 5000);
   } finally { $("busy").hidden = true; }
@@ -4455,7 +4393,6 @@ function measure(px, u){
 const checkable = u => u.kind === "text" && u.bbox && !isDel(u) && u.bbox[2] - u.bbox[0] > 1 && u.tr !== 3 && u.tr !== 7;
 async function checkContrast(){
   if (!S.pdf) return;
-  hideAutoTagReview();
   const btn = $("contrastBtn"); btn.disabled = true; btn.textContent = "Checking…"; S.checked = true;
   try {
     const rank = readingRank(); indexUnits(); const found = [];
@@ -4966,7 +4903,7 @@ const osecC = () => document.querySelector(".side").classList.contains("ocoll");
 $("osecH").addEventListener("click", () => setOsec(!osecC()));
 $("osecH").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); setOsec(!osecC()); } });
 try { if (localStorage.getItem("pts:ocoll")) setOsec(true); } catch {}
-function openOpt(v){ document.querySelector(".side").scrollTop = 0; if (!S.pages.length) return; hideAutoTagReview(); S.oview = v; $("cpanel").hidden = true; $("opanel").hidden = false; renderOptions(); }
+function openOpt(v){ document.querySelector(".side").scrollTop = 0; if (!S.pages.length) return; S.oview = v; $("cpanel").hidden = true; $("opanel").hidden = false; renderOptions(); }
 $("optBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("cmenu"); if (!m.hidden && m.dataset.kind === "opt"){ closeMenu(); return; }
   m.dataset.kind = "opt"; m.innerHTML = Object.entries(OPT_TITLES).map(([k, t]) => `<button type="button" class="mi" role="menuitem" data-k="${k}">${t}</button>`).join("");
   m.querySelectorAll(".mi").forEach(b => b.addEventListener("click", () => { closeMenu(); openOpt(b.dataset.k); }));
@@ -5120,38 +5057,12 @@ new MutationObserver(() => { const m = $("cmenu"); if (m.hidden){ m.removeAttrib
   else { if (m.getAttribute("role") !== "dialog") m.setAttribute("role", "dialog"); m.querySelectorAll('[role="menuitem"]').forEach(b => b.removeAttribute("role")); }
   const lab = ({ align:"Align", file:"File", stack:"Stacking", zmode:"Zoom tool", fit:"Fit", opt:"Doc Settings", tag:"Tag selection" })[m.dataset.kind] || m.querySelector(".mh")?.textContent || m.querySelector(".msel")?.textContent || "Options"; if (m.getAttribute("aria-label") !== lab) m.setAttribute("aria-label", lab);
 }).observe($("cmenu"), { attributes:true, attributeFilter:["hidden"], childList:true, subtree:true });
-$("fileInput").addEventListener("change", async e => { const f = e.target.files[0]; if (f) await loadPDF(new Uint8Array(await f.arrayBuffer()), f.name); e.target.value = ""; });
-$("autoTagBtn").addEventListener("click", () => openAutoTagReview());
-$("autoTagApply").addEventListener("click", applyAutoTags);
-$("autoTagRefresh").addEventListener("click", () => openAutoTagReview(true));
-$("autoTagDiscard").addEventListener("click", () => { resetAutoTagReview(); $("autoTagBtn").focus(); });
-$("autoTagClose").addEventListener("click", () => { hideAutoTagReview(); $("autoTagBtn").focus(); });
-$("autoTagPanel").addEventListener("keydown", e => {
-  e.stopPropagation();
-  if (e.key === "Escape"){ e.preventDefault(); $("autoTagClose").click(); }
-});
-$("autoTagList").addEventListener("change", e => {
-  const draft = S.autoTags;
-  const item = draft?.items.find(item => item.id === +e.target.closest("[data-auto-tag]")?.dataset.autoTag);
-  if (!item || draft.version !== autoTagVersion()){ syncAutoTagReview(); return; }
-  if (e.target.dataset.review === "tag") item.tag = e.target.value;
-  else if (e.target.dataset.review === "include") item.include = e.target.checked;
-  syncAutoTagReview();
-});
-$("autoTagList").addEventListener("click", e => {
-  const button = e.target.closest("button[data-review]");
-  if (!button) return;
-  const draft = S.autoTags;
-  const item = draft?.items.find(item => item.id === +button.closest("[data-auto-tag]").dataset.autoTag);
-  if (!item || draft.version !== autoTagVersion()){ syncAutoTagReview(); return; }
-  if (button.dataset.review !== "show"){ moveAutoTag(item, button.dataset.review === "up" ? -1 : 1); return; }
-  $("autoTagList").querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
-  button.closest("li").setAttribute("aria-current", "true");
-  draft.active = item;
-  const unit = S.units.get(item.ids[0]);
-  if (unit) scrollToUnit(unit);
-  drawOverlays();
-});
+async function importFile(file){
+  const autoTag = $("autoTagOnImport").checked;
+  await loadPDF(new Uint8Array(await file.arrayBuffer()), file.name, { autoTag });
+}
+$("fileInput").addEventListener("change", async e => { const f = e.target.files[0]; if (f) await importFile(f); e.target.value = ""; });
+$("autoTagBtn").addEventListener("click", () => { if ($("busy").hidden) applyAutoTags(); });
 $("saveBtn").addEventListener("click", exportPDF);
 $("prevBtn").addEventListener("click", () => showPage(S.cur - 1, true));
 $("nextBtn").addEventListener("click", () => showPage(S.cur + 1, true));
@@ -5333,7 +5244,7 @@ let dragDepth = 0;
 window.addEventListener("dragenter", e => { if ([...(e.dataTransfer?.types || [])].includes("Files")){ dragDepth++; $("drop").hidden = false; } });
 window.addEventListener("dragleave", () => { if (--dragDepth <= 0){ dragDepth = 0; $("drop").hidden = true; } });
 window.addEventListener("dragover", e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
-window.addEventListener("drop", async e => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); dragDepth = 0; $("drop").hidden = true; const f = e.dataTransfer.files[0]; if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return toast("That file isn't a PDF."); await loadPDF(new Uint8Array(await f.arrayBuffer()), f.name); });
+window.addEventListener("drop", async e => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); dragDepth = 0; $("drop").hidden = true; const f = e.dataTransfer.files[0]; if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return toast("That file isn't a PDF."); await importFile(f); });
 window.__S = S; window.__dbg = { emptyArts, syncRowsFromSel, openMenu, applyTag, wrapRows, loadSample, after, groupColumns, leaveColumns, nodeOfUnit, indexUnits, textOf, fileCheck, openOpt, divergence0, readingRank, pageItems, orderItems, buildOutput, flat, renderAll, itemsOf, editTextBox };
 /* start screen, and closing a document */
 const showStart = () => { $("startScr").hidden = !!S.pages.length; document.body.classList.toggle("nofile", !S.pages.length); $("fileMain").disabled = !S.pages.length; $("closeBtn").disabled = !S.pages.length; if (!S.pages.length) startRecent(); };
@@ -5345,7 +5256,6 @@ $("startRecent").addEventListener("click", e => { const x = e.target.closest("bu
 let closeArm = 0;
 function closeDoc(){
   flushRecent(S.fileKey);
-  resetAutoTagReview();
   try { S.pdf?.destroy?.(); S.previewPdf?.destroy?.(); } catch {}
   Object.assign(S, { name:"", bytes:null, pdf:null, fileKey:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, enter:null, iso:null, cur:0, zc:[], previewPdf:null, previewDirty:true, trange:null, fix:{}, actual:{}, contrast:null, showContrast:false, views:[], sample:false });
   S.opts = defaultOpts(); S.fieldDesc = {}; S.blobs?.clear?.(); $("pagesBox").replaceChildren(); $("fileName").textContent = "No file"; $("fileName").title = "";
