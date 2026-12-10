@@ -2443,23 +2443,65 @@ function after(){ syncObjs(); changed(); renderAll(); record(); }
 const H = { stack:[], i:-1 };
 S.fix = {}; S.actual = {};
 const snapState = () => JSON.stringify({ tree:S.tree, zc:S.zc, fix:S.fix, actual:S.actual, opts:S.opts, fieldDesc:S.fieldDesc });
-function record(){ const st = snapState(); if (H.stack[H.i] === st) return; recentSave(); H.stack = H.stack.slice(0, H.i + 1); H.stack.push(st); if (H.stack.length > 300) H.stack.shift(); H.i = H.stack.length - 1; updUndo(); }
-function resetHistory(){ H.stack = []; H.i = -1; record(); }
+function record(){ const st = snapState(); if (H.stack[H.i] === st) return; H.stack = H.stack.slice(0, H.i + 1); H.stack.push(st); if (H.stack.length > 300) H.stack.shift(); H.i = H.stack.length - 1; updUndo(true); }
+function resetHistory(){ H.stack = [snapState()]; H.i = 0; updUndo(); }
 /* ---------- recent PDFs: kept in this browser, with your latest changes ---------- */
 const RECENT_MAX = 8;
 const rdb = () => rdb.p ||= new Promise((ok, bad) => { const r = indexedDB.open("pts-recent", 1);
   r.onupgradeneeded = () => { r.result.createObjectStore("files", { keyPath:"key" }); r.result.createObjectStore("work", { keyPath:"key" }); }; r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 const rtx = async (stores, mode, fn) => { const db = await rdb(); return new Promise((ok, bad) => { const t = db.transaction(stores, mode); const req = fn(...[].concat(stores).map(n => t.objectStore(n))); t.oncomplete = () => ok(req?.result); t.onerror = () => bad(t.error); }); };
 async function recentList(){ try { return ((await rtx("work", "readonly", w => w.getAll())) || []).sort((a, b) => b.at - a.at); } catch { return []; } }
-async function recentAdd(){ if (!S.pages.length || S.sample || !S.fileKey) return;
-  try { const key = S.fileKey; const old = (await recentList()).find(r => r.key === key);
-    await rtx(["files", "work"], "readwrite", (f, w) => { f.put({ key, bytes:S.bytes }); w.put({ key, name:S.name, pages:S.pages.length, at:Date.now(), w:old?.w ?? null }); });
+function recentEntry(){
+  if (!S.pages.length || S.sample || !S.fileKey) return null;
+  return { key:S.fileKey, name:S.name, pages:S.pages.length, bytes:S.bytes, at:Date.now() };
+}
+async function writeRecent(entry){
+  const { bytes, ...update } = entry;
+  try {
+    await rtx(["files", "work"], "readwrite", (files, work) => {
+      if (update.workAt == null) files.put({ key:update.key, bytes });
+      else {
+        const source = files.getKey(update.key);
+        source.onsuccess = () => { if (source.result === undefined) files.put({ key:update.key, bytes }); };
+      }
+      const previous = work.get(update.key);
+      previous.onsuccess = () => {
+        const old = previous.result;
+        // Opening a file updates its recent-list position without replacing its work.
+        if (update.workAt != null && old?.workAt > update.workAt) return;
+        work.put({ ...old, ...update, workAt:update.workAt ?? old?.workAt ?? (old?.w ? old.at : undefined) });
+      };
+    });
+  } catch {}
+}
+async function recentAdd(){ const entry = recentEntry(); if (!entry) return;
+  try { await writeRecent(entry);
     const extra = (await recentList()).slice(RECENT_MAX); if (extra.length) await rtx(["files", "work"], "readwrite", (f, w) => extra.forEach(r => { f.delete(r.key); w.delete(r.key); })); } catch {} }
-let recentT = null;
-function recentSave(){ if (!S.pages.length || S.sample || !S.fileKey) return; clearTimeout(recentT); const key = S.fileKey, name = S.name, pages = S.pages.length;
-  recentT = setTimeout(async () => { try { const w = workState(); await rtx("work", "readwrite", st => st.put({ key, name, pages, at:Date.now(), w })); } catch {} }, 1500); }
-async function recentOpen(key){ try { const [f, r] = await Promise.all([rtx("files", "readonly", st => st.get(key)), rtx("work", "readonly", st => st.get(key))]); if (!f){ toast("That PDF is no longer saved here."); return; }
-    await loadPDF(new Uint8Array(f.bytes), r?.name || "document.pdf"); if (r?.w){ applyWork(r.w); resetHistory(); toast("Reopened with your latest changes."); } } catch (e){ console.error(e); toast("Could not reopen that PDF."); } }
+const pendingRecent = new Map();
+function takeRecent(key){
+  const pending = pendingRecent.get(key);
+  if (!pending) return null;
+  clearTimeout(pending.timer);
+  pendingRecent.delete(key);
+  return pending.entry;
+}
+function flushRecent(key){ const entry = takeRecent(key); if (entry) return writeRecent(entry); }
+function recentSave(w, savedAt){
+  const entry = recentEntry();
+  if (!entry) return;
+  entry.w = w;
+  entry.workAt = savedAt ?? entry.at;
+  takeRecent(entry.key);
+  if (savedAt != null) return writeRecent(entry);
+  const timer = setTimeout(() => flushRecent(entry.key), 1500);
+  pendingRecent.set(entry.key, { entry, timer });
+}
+async function recentOpen(key){ try {
+    await flushRecent(key);
+    const [f, r] = await Promise.all([rtx("files", "readonly", st => st.get(key)), rtx("work", "readonly", st => st.get(key))]);
+    if (!f?.bytes?.length){ toast("That PDF is no longer saved here."); return; }
+    await loadPDF(new Uint8Array(f.bytes), r?.name || "document.pdf", { recent:r });
+  } catch (e){ console.error(e); toast("Could not reopen that PDF."); } }
 /* File menu: import, save, export, revert, close, and recent PDFs */
 async function openFileMenu(){ const m = $("cmenu"); const list = await recentList(); const b = $("fileBtn").getBoundingClientRect(); const has = !!S.pages.length; const dirty = $("keepBtn").classList.contains("dirty");
   m.dataset.kind = "file"; m.style.width = "300px"; const when = t => new Date(t).toLocaleString([], { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" });
@@ -2469,25 +2511,55 @@ async function openFileMenu(){ const m = $("cmenu"); const list = await recentLi
       : `<div class="need" style="padding:4px 8px 8px;font-size:12px">PDFs you import show up here, kept in this browser only.</div>`);
   m.onclick = async e => { const f = e.target.closest("button[data-f]"); if (f){ const act = f.dataset.f; if (act !== "close") closeMenu();
       if (act === "open") $("fileInput").click(); else if (act === "keep") saveWork(); else if (act === "revert") revertWork(); else if (act === "export") exportPDF(); else if (act === "layout") exportLayout(); else { $("closeBtn").click(); if (S.pages.length) f.textContent = $("closeBtn").textContent; else closeMenu(); } return; }
-    const x = e.target.closest("button[data-k]"); if (!x) return; closeMenu(); if (x.dataset.k) recentOpen(x.dataset.k); else { try { await rtx(["files", "work"], "readwrite", (f2, w) => { f2.clear(); w.clear(); }); toast("Cleared the recent list."); } catch {} } };
+    const x = e.target.closest("button[data-k]"); if (!x) return; closeMenu(); if (x.dataset.k) recentOpen(x.dataset.k); else { try { for (const key of pendingRecent.keys()) takeRecent(key); await rtx(["files", "work"], "readwrite", (f2, w) => { f2.clear(); w.clear(); }); toast("Cleared the recent list."); } catch {} } };
   m.hidden = false; m.style.left = Math.max(8, Math.min(b.left, innerWidth - 308)) + "px"; m.style.top = b.bottom + 4 + "px"; }
 function restore(st){ const o = JSON.parse(st); S.tree = o.tree; S.zc = o.zc; S.fix = o.fix || {}; S.actual = o.actual || {}; if (o.opts) S.opts = o.opts; if (o.fieldDesc) S.fieldDesc = o.fieldDesc; if (!$("cpanel").hidden) renderContrast(); if (S.focus && !findNode(S.focus)) S.focus = null; S.rows = new Set([...S.rows].filter(id => findNode(id))); S.sel.clear(); changed(); renderAll(); updUndo(); }
-function undo(){ if (H.i <= 0) return; H.i--; restore(H.stack[H.i]); toast("Undone."); }
-function redo(){ if (H.i >= H.stack.length - 1) return; H.i++; restore(H.stack[H.i]); toast("Redone."); }
-function updUndo(){ $("undoBtn").disabled = H.i <= 0; $("redoBtn").disabled = H.i >= H.stack.length - 1; updDirty(); }
+function undo(){ if (H.i <= 0) return; H.i--; restore(H.stack[H.i]); recentSave(workState()); toast("Undone."); }
+function redo(){ if (H.i >= H.stack.length - 1) return; H.i++; restore(H.stack[H.i]); recentSave(workState()); toast("Redone."); }
+function updUndo(autosave = false){ $("undoBtn").disabled = H.i <= 0; $("redoBtn").disabled = H.i >= H.stack.length - 1; updDirty(autosave); }
 /* save / revert: work is kept in this browser, keyed to the PDF's contents */
 const workState = () => JSON.stringify({ blobs:Object.fromEntries([...(S.opts?.adds || []).map(a => a.blob || a.font), ...Object.values(S.opts?.fsub || {}), ...Object.values(S.opts?.tfont || {})].filter(k => S.blobs.has(k)).map(k => { const b = S.blobs.get(k); return [k, { d:b64(b.bytes), w:b.w, h:b.h, type:b.type, name:b.name }]; })), tree:S.tree, zc:S.zc, fix:S.fix, actual:S.actual, opts:S.opts, fieldDesc:S.fieldDesc, title:$("docTitle").value, lang:S.docLang });
-function updDirty(){ const has = !!S.pages.length; const dirty = has && workState() !== S.savedWork; $("fileMain").innerHTML = `${dirty ? `<span class="ddot" aria-hidden="true"></span>` : ""}Save`; $("fileMain").disabled = !has; $("fileMain").title = dirty ? "You have changes since your last save. Save them in this browser (Cmd+S)" : "Save your work in this browser (Cmd+S)"; const b = $("keepBtn"); b.disabled = !has; b.textContent = dirty ? "Set checkpoint •" : "Set checkpoint"; b.classList.toggle("dirty", dirty); $("revertBtn").disabled = !dirty; }
+function updDirty(autosave = false){ const has = !!S.pages.length; const w = has ? workState() : null; if (autosave && has) recentSave(w); const dirty = has && w !== S.savedWork; $("fileMain").innerHTML = `${dirty ? `<span class="ddot" aria-hidden="true"></span>` : ""}Save`; $("fileMain").disabled = !has; $("fileMain").title = dirty ? "You have changes since your last save. Save them in this browser (Cmd+S)" : "Save your work in this browser (Cmd+S)"; const b = $("keepBtn"); b.disabled = !has; b.textContent = dirty ? "Set checkpoint •" : "Set checkpoint"; b.classList.toggle("dirty", dirty); $("revertBtn").disabled = !dirty; }
 async function fileKey(bytes){ try { const h = await crypto.subtle.digest("SHA-256", bytes); return "pts:" + [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join(""); } catch { return "pts:" + S.name + ":" + bytes.length; } }
-function saveWork(){
-  if (!S.pages.length) return;
-  const w = workState();
-  try { localStorage.setItem(S.fileKey, JSON.stringify({ w, at:Date.now(), name:S.name })); S.savedWork = w; updDirty(); toast("Saved in this browser. Reopen it from File ▸ Recent to pick up where you left off."); }
-  catch { S.savedWork = w; updDirty(); toast("Saved for this session. This browser blocked long-term storage, so export when you're done."); }
+function saveCheckpoint(){
+  const w = workState(), at = Date.now();
+  S.savedWork = w;
+  updDirty();
+  recentSave(w, at);
+  try { localStorage.setItem(S.fileKey, JSON.stringify({ w, at, name:S.name })); return true; }
+  catch { return false; }
 }
-function applyWork(w){ const o = JSON.parse(w); for (const [k, b] of Object.entries(o.blobs || {})) if (!S.blobs.has(k)) S.blobs.set(k, { bytes:unb64(b.d), w:b.w, h:b.h, type:b.type, name:b.name }); S.tree = o.tree || []; S.zc = o.zc || []; S.fix = o.fix || {}; S.actual = o.actual || {}; if (o.opts) S.opts = o.opts; if (o.fieldDesc) S.fieldDesc = o.fieldDesc; if (o.title != null) $("docTitle").value = o.title; if (o.lang) setDocLang(o.lang); S.focus = null; S.rows.clear(); S.sel.clear(); syncObjs(); changed(); renderAll(); }
-function revertWork(){ if (S.savedWork == null) return; applyWork(S.savedWork); record(); toast("Reverted to your last save. Undo brings your changes back."); }
-function loadSavedWork(){ try { const raw = localStorage.getItem(S.fileKey); if (!raw) return false; const o = JSON.parse(raw); applyWork(o.w); S.savedWork = o.w; toast(`Restored your save from ${new Date(o.at).toLocaleString()}.`, 4000); return true; } catch { return false; } }
+function saveWork(){
+  if (!S.pages.length || !S.fileKey) return;
+  if (saveCheckpoint()) toast("Saved in this browser. Reopen it from File ▸ Recent to pick up where you left off.");
+  else toast("Saved for this session. This browser blocked long-term storage, so export when you're done.");
+}
+function restoreTagIds(){
+  walk(n => { const id = /^n(\d+)$/.exec(n.id); if (id && Number.isSafeInteger(+id[1])) uidN = Math.max(uidN, +id[1]); });
+  const seen = new Set();
+  // Keep the first occurrence so existing links to an ambiguous ID still find the same tag.
+  walk(n => { if (seen.has(n.id)) n.id = uid(); seen.add(n.id); });
+}
+function applyWork(o){ for (const [k, b] of Object.entries(o.blobs || {})) if (!S.blobs.has(k)) S.blobs.set(k, { bytes:unb64(b.d), w:b.w, h:b.h, type:b.type, name:b.name }); S.tree = o.tree || []; restoreTagIds(); S.zc = o.zc || []; S.fix = o.fix || {}; S.actual = o.actual || {}; if (o.opts) S.opts = o.opts; if (o.fieldDesc) S.fieldDesc = o.fieldDesc; if (o.title != null) $("docTitle").value = o.title; if (o.lang) setDocLang(o.lang); S.focus = null; S.rows.clear(); S.sel.clear(); syncObjs(); changed(); renderAll(); }
+function revertWork(){ if (S.savedWork == null) return; applyWork(JSON.parse(S.savedWork)); record(); saveCheckpoint(); toast("Reverted to your last save. Undo brings your changes back."); }
+function loadSavedWork(recent){
+  let saved;
+  try {
+    const checkpoint = JSON.parse(localStorage.getItem(S.fileKey));
+    if (checkpoint?.w){ applyWork(JSON.parse(checkpoint.w)); S.savedWork = workState(); saved = checkpoint; }
+  } catch {}
+  try {
+    // Legacy entries only have the recent-list timestamp, which can change when opened.
+    if (recent?.w && (!saved || (recent.workAt ?? recent.at) > saved.at)){
+      const work = JSON.parse(recent.w);
+      // Older builds could save the cleared editor after the document had closed.
+      const cleared = work.title === "" && !work.tree?.length && !work.opts?.meta;
+      if (Array.isArray(work.tree) && !cleared){ applyWork(work); toast("Reopened with your latest changes."); return true; }
+    }
+  } catch {}
+  if (saved) toast(`Restored your save from ${new Date(saved.at).toLocaleString()}.`, 4000);
+  return !!saved;
+}
 
 /* lines from units: top to bottom, left to right */
 function toLines(us){
@@ -3886,7 +3958,7 @@ async function loadPDF(bytes, name, opts = {}){
     const pdf = await (await getDoc({ data:bytes.slice() })).promise;
     S.pdf?.destroy?.(); S.previewPdf?.destroy?.(); S.views = []; $("pagesBox").replaceChildren();
     S.fontReg = new Map();
-    Object.assign(S, { name, bytes, pdf, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, cur:0, fit:"w", zc:[], previewPdf:null, previewDirty:true, sample:!!opts.sample });
+    Object.assign(S, { name, bytes, pdf, fileKey:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, cur:0, fit:"w", zc:[], previewPdf:null, previewDirty:true, sample:!!opts.sample });
     const lpages = doc.getPages();
     for (let i = 0; i < lpages.length; i++){
       const node = lpages[i].node;
@@ -3927,8 +3999,9 @@ async function loadPDF(bytes, name, opts = {}){
     buildViewer(); updatePageNo();
     applySplits(); syncAdds(); syncObjs();
     S.open.clear(); S.enter = null; S.iso = null; S.fix = {}; S.actual = {}; S.contrast = null; S.showContrast = false; $("cpanel").hidden = true; S.fileKey = await fileKey(bytes); S.savedWork = workState();
-    renderAll(); if (!opts.sample) loadSavedWork(); resetHistory(); showStart?.(); recentAdd();
-    if (kept) toast(`Kept ${kept} existing tag${kept > 1 ? "s" : ""}. Use Clear all to start over.`, 4000);
+    const restored = !opts.sample && loadSavedWork(opts.recent);
+    renderAll(); resetHistory(); showStart?.(); recentAdd();
+    if (kept && !restored) toast(`Kept ${kept} existing tag${kept > 1 ? "s" : ""}. Use Clear all to start over.`, 4000);
   } catch (e){
     console.error(e); toast(e.message || "Could not import this PDF.", 5000);
   } finally { $("busy").hidden = true; }
@@ -4770,7 +4843,7 @@ $("metaBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("
   $("docTitle").focus(); });
 $("docTitle").addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") closeMenu(); });
 function updTitleShow(){ if (document.activeElement !== $("titleInline")) $("titleInline").value = $("docTitle").value; }
-$("titleInline").addEventListener("input", e => { $("docTitle").value = e.target.value; updDirty(); });
+$("titleInline").addEventListener("input", e => { $("docTitle").value = e.target.value; updDirty(true); });
 $("titleInline").addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") e.target.blur(); });
 $("docTitle").addEventListener("input", updTitleShow);
 
@@ -4863,7 +4936,7 @@ $("zFront").addEventListener("click", () => stack("front"));
 $("undoBtn").addEventListener("click", undo);
 $("keepBtn").addEventListener("click", saveWork);
 $("revertBtn").addEventListener("click", revertWork);
-$("docTitle").addEventListener("input", updDirty); $("docLang").addEventListener("change", e => pickLang(e.target, S.docLang, v => { setDocLang(v); updDirty(); }, false));
+$("docTitle").addEventListener("input", () => updDirty(true)); $("docLang").addEventListener("change", e => pickLang(e.target, S.docLang, v => { setDocLang(v); updDirty(true); }, false));
 $("redoBtn").addEventListener("click", redo);
 $("targetClear").addEventListener("click", () => { S.focus = null; S.rows.clear(); renderAll(); });
 
@@ -4930,8 +5003,9 @@ $("startRecent").addEventListener("click", e => { const x = e.target.closest("bu
 
 let closeArm = 0;
 function closeDoc(){
+  flushRecent(S.fileKey);
   try { S.pdf?.destroy?.(); S.previewPdf?.destroy?.(); } catch {}
-  Object.assign(S, { name:"", bytes:null, pdf:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, enter:null, iso:null, cur:0, zc:[], previewPdf:null, previewDirty:true, trange:null, fix:{}, actual:{}, contrast:null, showContrast:false, views:[], sample:false });
+  Object.assign(S, { name:"", bytes:null, pdf:null, fileKey:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, enter:null, iso:null, cur:0, zc:[], previewPdf:null, previewDirty:true, trange:null, fix:{}, actual:{}, contrast:null, showContrast:false, views:[], sample:false });
   S.opts = defaultOpts(); S.fieldDesc = {}; S.blobs?.clear?.(); $("pagesBox").replaceChildren(); $("fileName").textContent = "No file"; $("fileName").title = "";
   $("docTitle").value = ""; setDocLang("en-US"); $("saveBtn").disabled = true; $("cpanel").hidden = true; $("opanel").hidden = true; closeMenu(); if (S.preview) togglePreview();
   S.savedWork = null; resetHistory(); renderAll(); updDirty(); updatePageNo(); showStart();
