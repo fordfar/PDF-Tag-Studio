@@ -13,8 +13,8 @@ const records = new Map();
 const env = {
   ALLOWED_ORIGINS:origin, PILOT_KEYS:JSON.stringify([key]), DAILY_LIMIT:"2", TESTER_DAILY_LIMIT:"2",
   AI:{ async run(_model, { messages }) {
-    const blocks = JSON.parse(messages[1].content[0].text);
-    return { response:{ tags:blocks.map(({ id, current }) => [id, current]) } };
+    const { blocks } = JSON.parse(messages[1].content[0].text);
+    return { response:{ tags:blocks.map(({ id, current }) => [[id], current]) } };
   }}
 };
 const quota = new PilotQuota({ storage:{

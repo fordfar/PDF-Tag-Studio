@@ -2901,6 +2901,12 @@ function finishAutoTagChange(changedTags){
 
 /* ---------- optional AI Assist pilot ---------- */
 const AI_ROLE = /^(?:P|H[1-6])$/;
+function aiHeadingContext(pg){
+  const preceding = flat().findLast(({ n }) => /^H[1-6]$/.test(n.tag) &&
+    allUnits(n).some(id => S.units.get(id)?.page < pg));
+  return { direction:RTL_LANG.test(S.docLang || "") ? "rtl" : "ltr", precedingHeading:preceding?.n.tag ?? null };
+}
+
 function aiPageCandidates(pg){
   const page = S.pages[pg];
   const candidates = autoTagPlan().blocks.filter(block => block.page === pg).map(block => ({ ids:block.ids, current:block.tag }));
@@ -2921,23 +2927,29 @@ function aiPageCandidates(pg){
 
 function applyAiPlan(candidates, tags){
   const byId = new Map(candidates.map(c => [c.id, c]));
-  if (!Array.isArray(tags) || tags.length !== candidates.length) throw new Error("AI Assist returned an incomplete tag plan.");
+  if (!Array.isArray(tags) || !tags.length || tags.length > candidates.length) throw new Error("AI Assist returned an invalid tag plan.");
   const entries = tags.map(entry => {
     if (!Array.isArray(entry) || entry.length !== 2) throw new Error("AI Assist returned an invalid tag plan.");
-    const [id, tag] = entry, candidate = byId.get(id);
-    if (!candidate || typeof tag !== "string" || !AI_ROLE.test(tag)) throw new Error("AI Assist returned an invalid tag plan.");
-    byId.delete(id);
-    return { ...candidate, tag };
+    const [blockIds, tag] = entry;
+    const ids = Array.isArray(blockIds) ? blockIds : [blockIds];
+    if (!ids.length || typeof tag !== "string" || !AI_ROLE.test(tag)) throw new Error("AI Assist returned an invalid tag plan.");
+    const blocks = ids.map(id => {
+      const candidate = byId.get(id);
+      if (!candidate) throw new Error("AI Assist returned an invalid tag plan.");
+      byId.delete(id);
+      return candidate;
+    });
+    if (blocks.length > 1 && (tag === "P" || blocks.some(block => block.node))) throw new Error("AI Assist returned an invalid tag plan.");
+    return { tag, node:blocks[0].node, ids:blocks.flatMap(block => block.ids) };
   });
+  if (byId.size) throw new Error("AI Assist returned an incomplete tag plan.");
   const added = [], changed = [], ranks = new Map();
-  const entryById = new Map(entries.map((e, i) => [e.id, { ...e, order:i }]));
   // Merge newly tagged text by position before applying suggestions between protected rows.
-  for (const c of candidates){
-    const e = entryById.get(c.id);
-    const node = e.node || autoTagNode(e.tag, e.ids);
-    ranks.set(node, e.order);
-    if (!e.node) added.push(node);
-    else if (node.tag !== e.tag){ node.tag = e.tag; changed.push(node); }
+  for (const [order, entry] of entries.entries()){
+    const node = entry.node || autoTagNode(entry.tag, entry.ids);
+    ranks.set(node, order);
+    if (!entry.node) added.push(node);
+    else if (node.tag !== entry.tag){ node.tag = entry.tag; changed.push(node); }
   }
   const merged = mergeAutoTagNodes(added.slice().sort(cmpNodes));
   const ordered = [];
@@ -5453,6 +5465,7 @@ if (aiPilotEndpoint){
       const candidates = aiPageCandidates(pg);
       if (!candidates.length) throw new Error("This page has no text blocks eligible for AI Assist.");
       if (candidates.length > 96) throw new Error("This page exceeds the pilot limit of 96 text blocks.");
+      const context = aiHeadingContext(pg);
       status.textContent = "Preparing the page image…";
       if (hasFixes()) await ensurePreview();
       const page = await (S.previewPdf && hasFixes() ? S.previewPdf : pdf).getPage(pg + 1);
@@ -5463,11 +5476,11 @@ if (aiPilotEndpoint){
       rendering = page.render({ canvasContext:canvas.getContext("2d"), viewport:vp });
       await rendering.promise;
       const image = canvas.toDataURL("image/jpeg", 0.78);
-      const blocks = candidates.map(({ id, current, text, box }) => ({ id, current, text, box }));
+      const blocks = candidates.map(({ id, current, text, box, node }) => ({ id, current, text, box, existing:!!node }));
       status.textContent = "Analyzing the selected page…";
       const res = await fetch(aiPilotEndpoint, { method:"POST", redirect:"error", referrerPolicy:"no-referrer",
         headers:{ "Content-Type":"application/json", Authorization:`Bearer ${$("aiAssistKey").value.trim()}` },
-        body:JSON.stringify({ image, blocks }), signal:AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) });
+        body:JSON.stringify({ planVersion:2, image, blocks, context }), signal:AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) });
       if (res.status === 429) throw new Error("The daily AI Assist limit has been reached. Regular Auto-tag is available.");
       if (res.status === 401) throw new Error("That pilot access key is invalid.");
       if (!res.ok) throw new Error("AI Assist could not analyze this page. Regular Auto-tag is available.");
