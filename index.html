@@ -140,10 +140,16 @@ body.picking .sheet svg{cursor:crosshair}
 .tag-btn:disabled{opacity:.4;cursor:default}
 .tag-btn.wide{grid-column:span 2}
 .tag-btn kbd{position:absolute;top:1px;right:4px;font-size:9px;opacity:.6;font-family:var(--mono)}
-.quick-tag-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.quick-tag-tools .tag-btn,.quick-tag-tools .btn{min-height:28px;padding:3px 7px;font-size:11px}
+.quick-tag-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.quick-tag-bar .tag-btn,.quick-tag-bar .btn{min-height:28px;padding:3px 7px;font-size:11px}
+.quick-tag-more{min-width:78px}
 .quick-tag-count{color:var(--muted);font-size:11px;padding:0 3px}
-.page-tag-tools{position:fixed;z-index:45;width:max-content;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18)}
+.more-tag-options{border-top:1px solid var(--line);margin-top:5px;padding-top:5px;min-height:0;min-width:0}
+.more-tag-options .tag-btn{min-height:28px}
+.more-tag-options .mcomb{margin:6px 0 0}
+.page-tag-tools{position:fixed;z-index:45;display:flex;flex-direction:column;width:max-content;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18)}
+.page-tag-tools .quick-tag-bar{flex:none}
+.page-tag-tools .more-tag-options{overflow:auto;overscroll-behavior:contain}
 .tag-row2{display:flex;gap:6px;margin-top:8px}
 .tag-row2 .btn{flex:1;justify-content:center;font-size:12px;padding:5px 8px}
 
@@ -264,11 +270,7 @@ body.zooming .ov-drag{fill:rgb(36 87 214 / .06);stroke:rgb(36 87 214 / .45);stro
 .gear{border:0;background:none;color:var(--muted);font-size:13px;line-height:1;padding:2px 4px;border-radius:5px;cursor:pointer}.gear:hover,.gear.on{color:var(--fg);background:color-mix(in srgb,var(--muted) 14%,transparent)}
 .sec.floating{position:fixed;z-index:60;width:360px;max-height:85vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / .18);padding:10px 14px}
 .sec.floating .tsec-h{cursor:move}
-#tsecH .gear{margin-left:2px}#tsecH > span{margin-right:auto}
-.optbar{width:100%;display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:5px 10px;font-size:12px;margin-bottom:10px}
-.optbar:hover{background:color-mix(in srgb,var(--muted) 8%,var(--panel))}.optbar .car{color:var(--muted)}
-.optbar[aria-expanded="true"]{border-radius:8px 8px 0 0;margin-bottom:0;border-bottom-color:transparent}.optbar[aria-expanded="true"] .car{transform:rotate(180deg)}
-body.editing #tsecWrap,body.editing #tagBtns,body.editing #tagOptsBtn,body.editing #tagOpts,body.editing #colSec,body.editing #target,body.editing #cellRow,body.editing #listTypeRow{display:none!important}
+body.editing #tsecWrap,body.editing #colSec,body.editing #target,body.editing #cellRow,body.editing #listTypeRow{display:none!important}
 .esec{display:none}body.editing .esec{display:block}
 #stackBtn,#stackSep{display:none!important}
 body.editing .order-head,body.editing #order,body.editing #lcrumbs,body.editing #editBar,body.editing #previewBtn,body.editing #contrastBtn,body.editing #cpanel,body:not(.editing) #eFramesL{display:none!important}
@@ -294,7 +296,6 @@ body.editing .order-head,body.editing #order,body.editing #lcrumbs,body.editing 
 .cpk-sw{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);flex:none;margin-right:auto}.cpk-eye{padding:2px 7px}
 .cpk-hex{font:12px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--fg)}.cpk-hex.bad{border-color:var(--danger)}
 .sugrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sugrow .btn{font-size:12px}.sugrow .btn:not(.primary){color:var(--fg)}.sugrow .sugg.on{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
-.tagopts{border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;padding:4px 10px 2px;margin-bottom:10px}
 .placerow{cursor:default}.placerow select{font-size:12px}
 .sub{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 6px;font-weight:600}
 .target{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:10px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line))}
@@ -342,6 +343,7 @@ body.editing .order-head,body.editing #order,body.editing #lcrumbs,body.editing 
 .tree .trow:hover .x,.tree .trow.active .x{opacity:1}
 .tree .trow .det{grid-column:3 / -1;display:flex;flex-direction:column;gap:6px;padding:4px 0 2px}
 .tree .trow .inline-tag-tools{grid-column:3 / -1;padding:3px 0}
+.crow .inline-tag-tools{grid-column:2 / -1;cursor:default}
 .tree .trow.dragging{opacity:.35}
 .tree .trow .grip{color:var(--muted);cursor:grab;font-size:14px;line-height:1;text-align:center;opacity:.55;user-select:none}
 .tree .trow:hover .grip{opacity:1}
@@ -569,14 +571,11 @@ body.zooming .sheet svg:active{cursor:crosshair}
     <aside class="side" aria-label="Tagging">
       <div class="backcheck" id="backCheck" hidden><button type="button" class="linkbtn" id="backCheckBtn">← Back to Check</button><span class="need" style="font-size:11px;margin-left:auto">Click a red ! on the page to select it</span><button type="button" class="linkbtn" id="doneFix" title="Hide the problem markers" style="margin-left:10px">Done</button></div>
       <div class="sec" id="tsecWrap">
-        <h2 class="tsec-h" id="tsecH" role="button" tabindex="0" aria-expanded="true"><span><span class="car" id="tsecCar">▾</span><span id="tsecT">Tag selection</span></span><button type="button" class="gear" id="popBtn" aria-pressed="false" title="Pop out the tag buttons so you can move them next to your work" aria-label="Pop out tag buttons">⧉</button></h2>
+        <h2 class="tsec-h" id="tsecH" role="button" tabindex="0" aria-expanded="true"><span><span class="car" id="tsecCar">▾</span>Selection</span></h2>
         <div class="sel-info" id="selInfo">Nothing selected.</div>
         <div class="target" id="target" hidden><span>Adding into <b id="targetName"></b></span><button class="btn" id="targetClear" title="Add new tags at the top level instead">Top level</button></div>
         <div class="tbody">
-        <button type="button" class="optbar" id="tagOptsBtn" aria-expanded="true" aria-controls="tagOpts" title="Tag each item separately, and where new tags go in the list"><span>Tagging options</span><svg class="car" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <div class="tagopts" id="tagOpts"><label class="each" for="eachChk"><input type="checkbox" id="eachChk"> Tag each item separately <span class="chip" style="padding:0 5px" title="Press S to turn it on or off">S</span></label>
-        <label class="each placerow" for="placeSel" title="Page order: new tags slot in left to right, top to bottom, on the page or in their column. Order made: new tags go to the end of their page's tags.">New tags go <select id="placeSel" class="langsel"><option value="pos">in page order</option><option value="end">in the order you make them</option></select></label></div>
-        <div class="tags" id="tagBtns"></div>
+        <label class="each placerow" for="placeSel" title="Page order: new tags slot in left to right, top to bottom, on the page or in their column. Order made: new tags go to the end of their page's tags.">New tags go <select id="placeSel" class="langsel"><option value="pos">in page order</option><option value="end">in the order you make them</option></select></label>
         <div class="field ltrow" id="cellRow" hidden><b style="font:600 11px var(--mono)" id="cellTag">TD</b> <label>Col span <input type="number" min="1" max="99" id="cellCs" style="width:46px"></label> <label>Row span <input type="number" min="1" max="999" id="cellRs" style="width:46px"></label> <label id="cellScL">Scope <select id="cellSc" class="langsel"><option value="">None</option><option>Column</option><option>Row</option><option>Both</option></select></label></div>
         <label class="field ltrow" id="listTypeRow" hidden>List type <select id="listTypeSel" class="langsel"></select> <span class="need" id="listTypeOf"></span></label>
         <div class="colorrow" id="colorRow" hidden>
@@ -686,7 +685,7 @@ const WRAPS = { Figure:["Image","Caption"], Field:["Label","P","Form"], TOCI:["P
 /* content tags apply to untagged content or one content tag; several tags or a group need a wrap level */
 function canTagContent(){ if (!selIds().length) return false; const nodes = pickedTop(); if (!nodes.length) return true; if (nodes.some(n => n.obj)) return false;
   /* with Tag each, several content tags can be retagged at once, like TD cells to TH */
-  return nodes.every(n => !isGroup(n)) && (nodes.length === 1 || $("eachChk").checked); }
+  return nodes.every(n => !isGroup(n)) && (nodes.length === 1 || S.tagEach); }
 /* can the selected tags be wrapped in this tag? */
 /* the form field closest to a label: on the same line to the right, or just below */
 function nearestField(lab){ const nb = nodeBox(lab); if (!nb) return null; const b = nb.b, cy = (b[1] + b[3]) / 2, hh = b[3] - b[1]; let best = null, bd = Infinity;
@@ -724,7 +723,7 @@ const NAMES = { Label:"Form label", Field:"Form field and label", Image:"Image",
 
 /* ---------- state ---------- */
 const S = {
-  name:"", bytes:null, pdf:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, inlineTagRow:null,
+  name:"", bytes:null, pdf:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, tagEach:false,
   cur:0, scale:1, fit:"w", sample:false, renderTask:null, zc:[], hide:false, preview:false, previewPdf:null, previewDirty:true,
 };
 let uidN = 0; const uid = () => "n" + (++uidN);
@@ -1387,7 +1386,7 @@ function renderColBar(){ const bar = $("colbar"); const sb = colSelBox(); const 
 function wirePointer(v){
   let drag = null; const svg = v.svg;
   const pt = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) * v.vp.width / r.width, (e.clientY - r.top) * v.vp.height / r.height]; };
-  const showSelectionTools = e => { S.inlineTagRow = null; keepSide(renderAll); showPageTagTools(v, e); };
+  const showSelectionTools = e => { keepSide(renderAll); showPageTagTools(v, e); };
   svg.addEventListener("pointerdown", e => { if (e.button !== 0) return; if (S.editMode && !S.zoomTool){ svg.setPointerCapture(e.pointerId); e.preventDefault(); editDown(v, pt(e), e); return; } if (S.zoomTool) e.preventDefault();
     svg.setPointerCapture(e.pointerId); const p = pt(e);
     if (!S.zoomTool && !(e.shiftKey || e.metaKey || e.ctrlKey)){ const [x, y] = toPdf(...p, v.vp); const g = glyphAt(S.pages[v.i], x, y); S.tdrag = g ? { v, a:g } : null; } drag = { p0:p, p1:p, moved:false, add:e.shiftKey || e.metaKey || e.ctrlKey, alt:e.altKey }; S.cur = v.i; updatePageNo(); });
@@ -1431,7 +1430,7 @@ function wirePointer(v){
     const now = performance.now(); const last = v.lastClick; v.lastClick = { t:now, p:d.p0 };
     if (!d.add && last && now - last.t < 450 && Math.hypot(last.p[0] - d.p0[0], last.p[1] - d.p0[1]) < 6){ v.lastClick = null; enterAt(x, y); showPageTagTools(v, e); return; }
     const hit = P.units.filter(u => u.bbox && !isDel(u) && inside(u.bbox, x, y, hitPad(u, pad))).sort((a, b) => area(a.bbox) - area(b.bbox))[0];
-    if (!hit){ if (!d.add){ S.sel.clear(); S.rows.clear(); S.focus = null; S.enter = null; S.iso = null; } S.inlineTagRow = null; renderAll(); return; }
+    if (!hit){ if (!d.add){ S.sel.clear(); S.rows.clear(); S.focus = null; S.enter = null; S.iso = null; } renderAll(); return; }
     indexUnits(); const node = nodeOfUnit.get(hit.id);
     if (!node){
       const grp = (joinOf(hit.id) || [hit.id]).filter(id => !nodeOfUnit.has(id));
@@ -1791,7 +1790,7 @@ function moveSelUI(on){ ["selInfo", "colorRow", "selActs"].forEach(id => { const
 /* Edit PDF opens a session: Done keeps the changes, Cancel changes puts the file back as it was */
 function cancelEdits(){ if (S.editSnap == null) return setEditMode(false); const st = S.editSnap; setEditMode(false); restore(st); record(); toast("Edits canceled. Undo brings them back."); }
 function setEditMode(on){ S.editMode = on; moveSelUI(on); if (on) S.editSnap = snapState(); else S.editSnap = null;
-  $("editBtn").textContent = on ? "Confirm changes & exit" : "✎ Edit PDF"; $("editBtn").title = on ? "Keep your edits and go back to tagging (E)" : "Edit PDF (E): move, resize, crop, retype, add images, text and shapes"; $("editCancel").hidden = !on; queueMicrotask(updAlign); if (on && S.preview) togglePreview(); $("tsecT").textContent = on ? "Edit selection" : "Tag selection"; $("editBtn").classList.toggle("on", on); $("editBtn").setAttribute("aria-pressed", on); $("editBar").hidden = !on; document.body.classList.toggle("editing", on);
+  $("editBtn").textContent = on ? "Confirm changes & exit" : "✎ Edit PDF"; $("editBtn").title = on ? "Keep your edits and go back to tagging (E)" : "Edit PDF (E): move, resize, crop, retype, add images, text and shapes"; $("editCancel").hidden = !on; queueMicrotask(updAlign); if (on && S.preview) togglePreview(); $("editBtn").classList.toggle("on", on); $("editBtn").setAttribute("aria-pressed", on); $("editBar").hidden = !on; document.body.classList.toggle("editing", on);
   if (on){ if (S.zoomTool) setZoomTool(false); S.esel = []; S.sel.clear(); S.rows.clear(); S.focus = null; toast("Drag to move. Drag a corner to resize, Option-drag a corner to crop. Double-click text to type in it. E or Esc to finish.", 5000); } else S.esel = []; renderAll(); }
 
 /* ---------- font files you add: replace a font that isn't embedded, or type letters a font doesn't have ---------- */
@@ -3057,41 +3056,74 @@ function userOverrides(){ const rank = readingRank(); return S.zc.filter(c => ra
 function runTagButton(tag, level, e){
   if (tag === "Artifact"){ untag(); return; }
   if (level > 1 && !(tag === "TOCI" && !canWrap(tag) && canTagContent())){ wrapRows(tag); return; }
-  if (e.altKey || $("eachChk").checked) applyTagEach(tag);
+  if (e.altKey || S.tagEach) applyTagEach(tag);
   else applyTag(tag);
 }
-function buildTagButtons(box = $("tagBtns"), done = null){
-  box.replaceChildren();
-  const LV = { 1:"Tag content", 2:"Wrap into a list item, table row, figure, form field or contents entry", 3:"Wrap into a list, table section or contents", 4:"Wrap into a table", 5:"Wrap into a section" };
+const QUICK_TAGS = [["P", "Paragraph"], ["H1", "H1", "Heading 1"], ["H2", "H2", "Heading 2"], ["Figure", "Figure"], ["Artifact", "Decorative", "Mark as decorative"]];
+const TAG_LEVELS = { 1:"Tag content", 2:"Wrap into a list item, table row, figure, form field or contents entry", 3:"Wrap into a list, table section or contents", 4:"Wrap into a table", 5:"Wrap into a section" };
+function makeTagButton(t, run, label, description){
+  const lv = t.lv || 1; const b = document.createElement("button"); b.type = "button";
+  b.className = "tag-btn"; b.dataset.t = t.t; b.dataset.lv = lv;
+  b.style.setProperty("--c", t.t === "Artifact" ? "var(--muted)" : `var(${COLORVAR(t.t)})`);
+  const hk = t.skey ? "⇧" + t.skey.toUpperCase() : (t.key || t.kbd || "").toUpperCase();
+  if (label) b.textContent = label;
+  else b.innerHTML = `${t.t}${hk ? `<kbd>${hk}</kbd>` : ""}`;
+  b.title = description || (t.t === "Artifact" ? "Make the selection an artifact and remove its tags (A)"
+    : lv === 1 ? `Tag as ${NAMES[t.t] ? NAMES[t.t] + " (" + t.t + ")" : t.t}`
+    : `Wrap the selected ${WRAPS[t.t].filter(x => x !== "Caption").join(" or ")} tags in ${NAMES[t.t] || t.t} (${t.t})`);
+  b.addEventListener("click", e => run(t.t, () => runTagButton(t.t, lv, e), e));
+  return b;
+}
+function buildTagButtons(box, run, moreOnly = false){
   for (const lv of [1, 2, 3, 4, 5]){
-    const head = document.createElement("div"); head.className = "tlv-h"; head.textContent = LV[lv]; box.appendChild(head);
+    const head = document.createElement("div"); head.className = "tlv-h"; head.textContent = TAG_LEVELS[lv]; box.appendChild(head);
     const row = document.createElement("div"); row.className = "tlv tlv" + lv; box.appendChild(row);
-    for (const t of TAG_BTNS.filter(x => (x.lv || 1) === lv)){
-      const b = document.createElement("button"); b.className = "tag-btn"; b.dataset.t = t.t; b.dataset.lv = lv; b.style.setProperty("--c", `var(${COLORVAR(t.t)})`);
-      const hk = t.skey ? "⇧" + t.skey.toUpperCase() : (t.key || t.kbd || "").toUpperCase(); b.innerHTML = `${t.t}${hk ? `<kbd>${hk}</kbd>` : ""}`;
-      if (t.t === "Delete"){ b.style.setProperty("--c", "var(--danger)"); b.title = "Delete from the PDF: removes the selected content, like empty boxes or stray shapes (Delete)"; b.addEventListener("click", deleteSel); row.appendChild(b); continue; }
-      if (t.t === "Artifact"){ b.style.setProperty("--c", "var(--muted)"); b.title = "Make the selection an artifact: remove its tags (A)"; }
-      else b.title = lv === 1 ? `Tag as ${NAMES[t.t] ? NAMES[t.t] + " (" + t.t + ")" : t.t}${t.key ? " · " + t.key.toUpperCase() : ""}` : `Wrap the selected ${WRAPS[t.t].filter(x => x !== "Caption").join(" or ")} tags in ${NAMES[t.t] || t.t} (${t.t})${t.key ? " · " + t.key.toUpperCase() : t.skey ? " · Shift+" + t.skey.toUpperCase() : ""}`;
-      b.addEventListener("click", e => { done?.(); runTagButton(t.t, lv, e); }); row.appendChild(b);
+    for (const t of TAG_BTNS){
+      if ((t.lv || 1) !== lv || (moreOnly && QUICK_TAGS.some(([tag]) => tag === t.t))) continue;
+      row.appendChild(makeTagButton(t, run));
     }
   }
 }
-const QUICK_TAGS = [["P", "Paragraph"], ["H1", "H1", "Heading 1"], ["H2", "H2", "Heading 2"], ["Figure", "Figure"], ["Artifact", "Decorative", "Mark as decorative"]];
-function buildQuickTagTools(box, count, run, returnFocus){
-  box.replaceChildren();
-  if (count > 1){ const note = document.createElement("span"); note.className = "quick-tag-count"; note.textContent = `${count} selected`; box.appendChild(note); }
-  for (const [tag, label, description] of QUICK_TAGS){
-    const level = TAG_BTNS.find(t => t.t === tag).lv || 1;
-    const b = document.createElement("button"); b.type = "button"; b.className = "tag-btn"; b.dataset.t = tag; b.dataset.lv = level;
-    b.style.setProperty("--c", tag === "Artifact" ? "var(--muted)" : `var(${COLORVAR(tag)})`); b.textContent = label;
-    if (description) b.title = description;
-    b.addEventListener("click", e => run(tag, () => runTagButton(tag, level, e), e));
-    box.appendChild(b);
-  }
+function setTagEach(on){
+  S.tagEach = on;
+  document.querySelectorAll(".tag-each").forEach(input => { input.checked = on; });
+  updTagBtns(document);
+}
+function makeTagEach(){
+  const label = document.createElement("label"); label.className = "each"; label.innerHTML = '<input type="checkbox" class="tag-each"> Tag each item separately';
+  const input = label.firstElementChild; input.checked = S.tagEach; input.addEventListener("change", () => setTagEach(input.checked));
+  return label;
+}
+function addCombineButton(box, run){
+  const nodes = pickedTop(); if (!canCombine(nodes)) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn mcomb";
+  b.textContent = `⧉ Combine into one ${nodes[0].tag}`;
+  b.title = "Join the selected tags into one tag, like a paragraph or list split across pages or columns";
+  b.addEventListener("click", e => run(null, mergeRows, e)); box.appendChild(b);
+}
+function buildQuickTagTools(box, count, run, reflow){
+  const bar = document.createElement("div"); bar.className = "quick-tag-bar";
+  const options = document.createElement("div"); options.className = "more-tag-options"; options.hidden = true;
+  options.id = box.id === "pageTagTools" ? "pageMoreTags" : "inlineMoreTags";
   const more = document.createElement("button"); more.type = "button"; more.className = "btn quick-tag-more"; more.textContent = "More tags";
-  more.setAttribute("aria-haspopup", "dialog");
-  more.addEventListener("click", () => { const r = more.getBoundingClientRect(); openMenu(r.left, r.bottom + 5, returnFocus); });
-  box.appendChild(more); updTagBtns(box);
+  more.setAttribute("aria-expanded", "false"); more.setAttribute("aria-controls", options.id);
+  const setOpen = open => {
+    if (open && !options.childElementCount){
+      if (selIds().length > 1) options.appendChild(makeTagEach());
+      const grid = document.createElement("div"); grid.className = "tags";
+      options.appendChild(grid); buildTagButtons(grid, choose, true); addCombineButton(options, choose);
+    }
+    options.hidden = !open; more.textContent = open ? "Fewer tags" : "More tags";
+    more.setAttribute("aria-expanded", open); updTagBtns(box); reflow?.(open);
+  };
+  const choose = (tag, apply, e) => {
+    const expanded = !options.hidden;
+    run(expanded ? null : tag, () => { if (expanded) setOpen(false); apply(); }, e);
+  };
+  if (count > 1){ const note = document.createElement("span"); note.className = "quick-tag-count"; note.textContent = `${count} selected`; bar.appendChild(note); }
+  for (const [tag, label, description] of QUICK_TAGS) bar.appendChild(makeTagButton(TAG_BTNS.find(t => t.t === tag), choose, label, description));
+  more.addEventListener("click", () => setOpen(options.hidden)); bar.appendChild(more);
+  box.replaceChildren(bar, options); updTagBtns(box);
 }
 let pageTagSource = null;
 function hidePageTagTools(restoreFocus = false){
@@ -3100,23 +3132,40 @@ function hidePageTagTools(restoreFocus = false){
   pageTagSource = null;
 }
 function showPageTagTools(v, e){
-  if (S.preview || S.editMode || S.zoomTool) return;
+  if (!v?.svg || S.preview || S.editMode || S.zoomTool) return;
   const ids = selIds();
   const bounds = ids.map(id => S.units.get(id)).filter(u => u.page === v.i).reduce((b, u) => union(b, u.bbox), null);
   if (!bounds) return;
   const box = $("pageTagTools"), stage = $("stage").getBoundingClientRect(), page = v.svg.getBoundingClientRect();
-  const [, y, , h] = vrect(bounds, v.vp);
+  const [x, y, w, h] = vrect(bounds, v.vp);
   const gap = 6, left = Math.max(gap, stage.left + gap), right = Math.min(innerWidth - gap, stage.right - gap);
   const top = Math.max(gap, stage.top + gap), bottom = Math.min(innerHeight - gap, stage.bottom - gap);
   const anchorTop = page.top + y * page.height / v.vp.height;
   const anchorBottom = page.top + (y + h) * page.height / v.vp.height;
+  const anchorX = e?.clientX ?? page.left + (x + w / 2) * page.width / v.vp.width;
+  const above = anchorTop - gap - top, below = bottom - anchorBottom - gap;
+  const position = expanded => {
+    box.style.maxHeight = "";
+    const height = box.offsetHeight;
+    const down = below >= Math.min(height, 240) || below >= above;
+    const room = down ? below : above;
+    const barHeight = box.firstElementChild.offsetHeight + 12;
+    if (expanded) box.style.maxHeight = Math.max(barHeight, room >= barHeight + 44 ? room : bottom - top) + "px";
+    const shown = box.offsetHeight;
+    const nextY = room >= shown ? (down ? anchorBottom + gap : anchorTop - gap - shown) : (e?.clientY ?? anchorTop) + gap;
+    box.style.top = Math.max(top, Math.min(nextY, bottom - shown)) + "px";
+  };
   pageTagSource = v.svg; v.svg.setAttribute("tabindex", "-1"); v.svg.focus({ preventScroll:true });
-  buildQuickTagTools(box, ids.length, (tag, apply, event) => { v.lastClick = null; hidePageTagTools(event.detail === 0); apply(); }, () => v.svg.focus({ preventScroll:true }));
-  box.style.maxWidth = `${right - left}px`; box.hidden = false;
-  const { width, height } = box.getBoundingClientRect();
-  const nextY = anchorBottom + gap + height <= bottom ? anchorBottom + gap : anchorTop - gap - height;
-  box.style.left = `${Math.max(left, Math.min(e.clientX - 14, right - width))}px`;
-  box.style.top = `${Math.max(top, Math.min(nextY >= top ? nextY : e.clientY + gap, bottom - height))}px`;
+  buildQuickTagTools(box, ids.length, (tag, apply, event) => { v.lastClick = null; apply(); hidePageTagTools(); if (event.detail === 0) v.svg.focus({ preventScroll:true }); }, position);
+  box.style.width = ""; box.style.maxWidth = `${right - left}px`; box.style.maxHeight = ""; box.hidden = false;
+  const { width } = box.getBoundingClientRect(); box.style.width = width + "px";
+  box.style.left = `${Math.max(left, Math.min(anchorX - 14, right - width))}px`;
+  position(false);
+}
+function showTagToolsForUnit(u){
+  if (!u) return;
+  scrollToUnit(u);
+  requestAnimationFrame(() => { if (S.sel.has(u.id) && S.units.get(u.id) === u) showPageTagTools(S.views[u.page]); });
 }
 /* contents entries: find the heading an entry names, ignoring dot leaders and page numbers */
 const normT = t => (t || "").toLowerCase().replace(/[.·…_]{2,}|\s+\d+\s*$/g, " ").replace(/^\s*(\d+(\.\d+)*|[ivxlc]+)[.)]\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -3185,7 +3234,7 @@ function fixIssue(key, e){
   if (kind === "sw" || kind === "dv"){ revealTag(id); return; }
   if (kind === "ff"){ goIssue(key); return; }
   if (kind === "an"){ const [pg] = id.split(":").map(Number); const A = S.pages[pg]?.annots.find(a => a.key === id); if (A) annotPopup(A, e.clientX, e.clientY); return; }
-  if (kind === "ut"){ const P = S.pages[S.units.get(id)?.page]; const g = P && itemsOf(P.units.filter(u => u.kind === "text" && u.bbox && !nodeOfUnit.has(u.id)).map(u => u.id)).find(x => x.includes(id)); S.sel = new Set(g || [id]); S.rows.clear(); S.focus = null; renderAll(); toast("Tag it with a button, or press Artifact if it's decorative."); return; }
+  if (kind === "ut"){ const page = S.units.get(id)?.page; const P = S.pages[page]; const g = P && itemsOf(P.units.filter(u => u.kind === "text" && u.bbox && !nodeOfUnit.has(u.id)).map(u => u.id)).find(x => x.includes(id)); S.sel = new Set(g || [id]); S.rows.clear(); S.focus = null; renderAll(); showPageTagTools(S.views[page], e); return; }
   if (kind === "cx"){ const g = S.contrast?.find(x => x.units[0] === id); S.sel = new Set(g ? g.units : [id]); S.rows.clear(); renderAll(); toast("Change its color under Text color, or the background's color."); }
 }
 /* open Check and point at one problem */
@@ -3255,9 +3304,10 @@ function renderSel(){ { const c = S.pages.length ? cellOfSel() : null; $("cellRo
 }
 /* the same rules light up buttons in the panel and in the right-click menu */
 function updTagBtns(root){ const n = selIds().length;
+  root.querySelectorAll(".tag-btn").forEach(b => b.disabled = b.dataset.t === "Artifact" ? !n : b.dataset.t === "TOCI" ? !(canWrap("TOCI") || canTagContent()) : b.dataset.lv > 1 ? !canWrap(b.dataset.t) : !canTagContent());
   /* list, table and section wraps only show when one of them can be used */
-  queueMicrotask(() => root.querySelectorAll(".tlv3,.tlv4,.tlv5").forEach(r => { const off = [...r.querySelectorAll(".tag-btn")].every(b => b.disabled); r.hidden = off; if (r.previousElementSibling?.classList.contains("tlv-h")) r.previousElementSibling.hidden = off; }));
-  root.querySelectorAll(".tag-btn").forEach(b => b.disabled = b.dataset.t === "Artifact" || b.dataset.t === "Delete" ? !n : b.dataset.t === "TOCI" ? !(canWrap("TOCI") || canTagContent()) : b.dataset.lv > 1 ? !canWrap(b.dataset.t) : !canTagContent()); }
+  root.querySelectorAll(".tlv3,.tlv4,.tlv5").forEach(r => { const off = !r.querySelector(".tag-btn:enabled"); r.hidden = off; if (r.previousElementSibling?.classList.contains("tlv-h")) r.previousElementSibling.hidden = off; });
+}
 /* checks that need the whole tree: heading order and table shape */
 S.swarn = new Map();
 /* every warning is a problem plus the fixes that solve it: { m, fixes:[{ label, run, safe }] } */
@@ -3388,7 +3438,7 @@ function revealTag(id){
 }
 /* how to fix a warning by hand, in plain words */
 function howTo(m){
-  const rules = [[/Placement isn't set/, "Pick Block under Placement in the Figure's row."], [/must sit inside/, "Drag it into the right group in the Tags list, or select it with the items next to it and press the group button above it."],
+  const rules = [[/Placement isn't set/, "Pick Block under Placement in the Figure's row."], [/must sit inside/, "Drag it into the right group in the Tags list, or select it with the items next to it and choose a group under More tags."],
     [/can't sit inside/, "Drag it out of that group in the Tags list."], [/list inside a list/, "Right-click it and choose Make sub-item of the item above."],
     [/skips a level/, "Change this heading's level in its tag dropdown, or change the heading before it."], [/first heading is/, "Select the text that should be H1 on the page, then press H1."],
     [/different numbers of columns/, "Select the table and use Add column, or select a row and use Add cell. Or set Col span on a cell that spans."],
@@ -3501,17 +3551,18 @@ function divergence0(){
   const keep = new Set(); let e = tailIdx[tails.length - 1] ?? -1; while (e >= 0){ keep.add(e); e = prev[e]; }
   return new Set(seq.filter((_, i) => !keep.has(i)));
 }
-$("eachChk").addEventListener("change", () => renderSel());
 $("placeSel").value = S.placeMode; $("placeSel").addEventListener("change", e => { S.placeMode = e.target.value; try { localStorage.setItem("placeMode", S.placeMode); } catch {} });
 $("skipArt").addEventListener("change", e => { S.skipArt = e.target.checked; renderOrder(); });
 /* walk reading order one item at a time: tags that hold content, or content order rows */
-function walk1(dir, inline = false){
+function walk1(dir){
   if (!S.pages.length) return;
   if (S.view === "content"){
     const rows = [...document.querySelectorAll("#order .crow:not(.skip)")]; if (!rows.length) return;
     const at = rows.findIndex(r => r.classList.contains("picked")); const r = rows[at < 0 ? (dir > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + dir))];
+    const fromRow = document.activeElement.matches(".crow .sn");
     const ids = r.dataset.ids.split(" "); S.sel = new Set(ids); syncRowsFromSel(); S.focus = S.rows.size === 1 ? [...S.rows][0] : null; renderAll();
-    document.querySelector(`#order .crow[data-ids="${r.dataset.ids}"]`)?.scrollIntoView({ block:"nearest" }); const u = S.units.get(ids[0]); if (u) scrollToUnit(u); return;
+    const next = findContentRow(r.dataset.ids); next?.scrollIntoView({ block:"nearest" }); if (fromRow) next?.querySelector(".sn")?.focus();
+    const u = S.units.get(ids[0]); if (u) scrollToUnit(u); return;
   }
   /* stops on what you read: a Figure, not the Image inside it; a paragraph, not the links inside it */
   const stop = r => r.n.tag === "Image" && r.p?.tag === "Figure" ? false : r.n.tag === "Figure" ? allUnits(r.n).length > 0 : r.n.units.length > 0;
@@ -3523,7 +3574,7 @@ function walk1(dir, inline = false){
   else x = dir > 0 ? all.slice(pos + 1).find(stop) || all[pos] : all.slice(0, pos).reverse().find(stop) || all[pos];
   const n = x.n; const ch = chainOf(n.id) || []; ch.slice(0, -1).forEach(a => S.open.add(a.id));
   /* a link inside a paragraph is a stop, but the page stays on the paragraph's level */
-  S.enter = n.obj && x.p && !OBJ_TAGS.has(x.p.tag) ? (findNode(x.p.id)?.p?.id ?? null) : x.p ? x.p.id : null; S.rows = new Set([n.id]); S.sel = new Set(allUnits(n)); S.focus = n.id; S.inlineTagRow = inline ? n.id : null; renderAll(); scrollRow(n.id);
+  S.enter = n.obj && x.p && !OBJ_TAGS.has(x.p.tag) ? (findNode(x.p.id)?.p?.id ?? null) : x.p ? x.p.id : null; S.rows = new Set([n.id]); S.sel = new Set(allUnits(n)); S.focus = n.id; renderAll(); scrollRow(n.id);
   const u = S.units.get(allUnits(n).sort(bySeq)[0]); if (u) scrollToUnit(u);
 }
 function matchReadingOrder(){
@@ -3566,6 +3617,19 @@ function wipePage(art, btn, page){
   if (art){ S.opts.decor ||= {}; for (const u of S.units.values()) if (u.kind === "text" && u.page === pg) S.opts.decor[u.id] = 1; }
   after(); toast(art ? `Page ${pg + 1} is all artifacts now. Links, form fields and comments keep their tags. Undo brings it back.` : `Removed the tags on page ${pg + 1}. Links, form fields and comments keep their tags. Undo brings them back.`, 5000);
 }
+function addInlineTagTools(row, count, findRow, keepPosition){
+  const tools = document.createElement("div"); tools.className = "quick-tag-tools inline-tag-tools";
+  tools.setAttribute("role", "group"); tools.setAttribute("aria-label", "Change selected tags");
+  buildQuickTagTools(tools, count, (tag, apply, e) => {
+    keepPosition(apply);
+    if (e.detail !== 0) return;
+    const current = findRow();
+    const button = current?.querySelector(tag ? `.inline-tag-tools [data-t="${tag}"]:enabled` : ".quick-tag-more");
+    (button || $("order").querySelector(".quick-tag-more") || current?.querySelector(".snip,.sn") || $("osecH")).focus({ preventScroll:true });
+  });
+  row.insertBefore(tools, row.querySelector(".det"));
+}
+const findContentRow = ids => $("order").querySelector(`.crow[data-ids="${CSS.escape(ids)}"]`);
 function renderContentOrder(){
   $("skipArtL").hidden = false; $("skipArt").checked = !!S.skipArt;
   const box = $("order"); $("lcrumbs").hidden = true; indexUnits(); const rank = readingRank(); let k = 0;
@@ -3581,16 +3645,21 @@ function renderContentOrder(){
     for (const g of groups){ const on = g.ids.some(id => S.sel.has(id));
       const t = g.u.kind === "text" ? textOf(g.ids) : ""; const kind = g.u.kind === "image" ? "Image" : g.u.kind === "form" ? "Graphic" : g.u.kind === "text" ? "" : "Shape";
       const sn = t ? (t.length > 80 ? t.slice(0, 77) + "…" : t) : kind ? `[${kind}]` : "";
-      h += `<div class="crow${g.n ? "" : " art" + (S.skipArt ? " skip" : "")}${on ? " picked" : ""}" draggable="true" data-pg="${pi}" data-ids="${g.ids.join(" ")}" style="${g.n ? `--c:var(${COLORVAR(g.n.tag)})` : ""}"><span class="num">${g.k}</span><span class="tg">${g.n ? g.n.tag : "Artifact"}</span><span class="sn">${esc(sn)}</span>${g.bad ? `<span class="warnicon" title="Drawn out of reading order. Tools that read content order will read this in the wrong spot.">⚠</span>` : ""}</div>`; }
+      h += `<div class="crow${g.n ? "" : " art" + (S.skipArt ? " skip" : "")}${on ? " picked" : ""}" draggable="true" data-pg="${pi}" data-ids="${g.ids.join(" ")}" style="${g.n ? `--c:var(${COLORVAR(g.n.tag)})` : ""}"><span class="num">${g.k}</span><span class="tg">${g.n ? g.n.tag : "Artifact"}</span><span class="sn" tabindex="0">${esc(sn)}</span>${g.bad ? `<span class="warnicon" title="Drawn out of reading order. Tools that read content order will read this in the wrong spot.">⚠</span>` : ""}</div>`; }
   });
   h = (bad.length ? `<div class="ck bad cwarn">⚠ ${new Set(bad.map(id => nodeOfUnit.get(id).id)).size} tagged item(s) are drawn out of reading order. <button type="button" class="btn" id="fixCOrder">Match reading order</button></div>`
     : `<div class="ck ok cwarn">✓ Tagged items match reading order.</div>`) + h; S._cbad = bad;
   box.innerHTML = h;
+  if (!S.editMode){
+    const picked = [...box.querySelectorAll(".crow.picked:not(.skip)")];
+    const last = [...S.sel].pop(); const row = picked.find(r => r.dataset.ids.split(" ").includes(last)) || picked[0];
+    if (row) addInlineTagTools(row, picked.length, () => findContentRow(row.dataset.ids), fn => anchoredC(row, fn));
+  }
   $("fixCOrder")?.addEventListener("click", () => { matchReadingOrder(); });
   /* drag to restack: the dragged item is drawn before or after everything it passes */
   let drag = null; const clr = () => box.querySelectorAll(".crow").forEach(x => x.classList.remove("drop-a", "drop-b"));
   box.querySelectorAll(".crow").forEach(r => {
-    r.addEventListener("dragstart", e => { drag = r; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "c"); r.classList.add("dragging"); });
+    r.addEventListener("dragstart", e => { if (e.target.closest(".inline-tag-tools")){ e.preventDefault(); return; } drag = r; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "c"); r.classList.add("dragging"); });
     r.addEventListener("dragend", () => { drag = null; r.classList.remove("dragging"); clr(); });
     r.addEventListener("dragover", e => { if (!drag || drag.dataset.pg !== r.dataset.pg) return; e.preventDefault(); clr(); const b = r.getBoundingClientRect(); r.classList.add(e.clientY > b.top + b.height / 2 ? "drop-b" : "drop-a"); });
     r.addEventListener("drop", e => { e.preventDefault(); if (!drag || drag === r || drag.dataset.pg !== r.dataset.pg){ clr(); return; }
@@ -3602,13 +3671,19 @@ function renderContentOrder(){
       const key = c => [c.a, c.b].sort().join("|"); const ks = new Set(pairs.map(key));
       S.zc = S.zc.filter(c => !ks.has(key(c))).concat(pairs); changed(); record(); renderAll(); });
   });
-  box.querySelectorAll(".crow").forEach(r => r.addEventListener("click", e => { const ids = r.dataset.ids.split(" ");
-    if (e.shiftKey || e.metaKey || e.ctrlKey){ const on = ids.some(id => S.sel.has(id)); ids.forEach(id => on ? S.sel.delete(id) : S.sel.add(id)); }
-    else S.sel = new Set(ids);
-    syncRowsFromSel(); S.focus = S.rows.size === 1 ? [...S.rows][0] : null; const u = S.units.get(ids[0]); if (u) scrollToUnit(u); anchoredC(r, renderAll); }));
+  box.querySelectorAll(".crow").forEach(r => {
+    const pick = e => { const ids = r.dataset.ids.split(" ");
+      if (e.shiftKey || e.metaKey || e.ctrlKey){ const on = ids.some(id => S.sel.has(id)); ids.forEach(id => on ? S.sel.delete(id) : S.sel.add(id)); }
+      else S.sel = new Set(ids);
+      syncRowsFromSel(); S.focus = S.rows.size === 1 ? [...S.rows][0] : null;
+      const u = S.units.get(ids[0]); if (u) scrollToUnit(u); anchoredC(r, renderAll);
+    };
+    r.addEventListener("click", e => { if (!e.target.closest(".inline-tag-tools")) pick(e); });
+    r.querySelector(".sn").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); pick(e); findContentRow(r.dataset.ids)?.querySelector(".sn")?.focus({ preventScroll:true }); } });
+  });
 }
 function anchoredC(el, fn){ const ids = el.dataset.ids; const y = el.getBoundingClientRect().top; const side = document.querySelector(".side"); fn();
-  const n = [...document.querySelectorAll("#order .crow")].find(x => x.dataset.ids === ids); if (n) side.scrollTop += n.getBoundingClientRect().top - y; }
+  const n = findContentRow(ids); if (n) side.scrollTop += n.getBoundingClientRect().top - y; }
 document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { S.view = b.dataset.v;
   document.querySelectorAll(".seg button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); renderOrder(); }));
 function renderOrder(){
@@ -3622,6 +3697,7 @@ function renderOrder(){
   /* links whose text isn't tagged yet wait in one folded row; each joins its text's tag once you tag that text */
   const all0 = visibleRows(); const waiting = all0.filter(r => r.d === 0 && r.n.obj && r.n.tag === "Link" && !allUnits(r.n).length);
   const rows = S.showWaiting ? [...waiting, ...all0.filter(r => !waiting.includes(r))] : all0.filter(r => !waiting.includes(r)); S.vrows = rows;
+  const tagRow = rows.find(r => r.n.id === S.focus && S.rows.has(r.n.id)) || rows.find(r => S.rows.has(r.n.id));
   const ol = document.createElement("ol"); ol.className = "tree"; let lastPg = -1;
   /* the Document tag that wraps everything on export */
   { const dr = document.createElement("li"); dr.className = "docrow"; dr.title = "Every tag sits inside one Document tag in the exported PDF";
@@ -3665,16 +3741,7 @@ function renderOrder(){
         ${cell ? `<div class="cellopts"><label>Col span <input type="number" min="1" max="99" class="cs" value="${n.colspan}"></label><label>Row span <input type="number" min="1" max="999" class="rs" value="${n.rowspan}"></label>${n.tag === "TH" ? `<label>Scope <select class="sc">${["","Column","Row","Both"].map(v => `<option value="${v}" ${v === n.scope ? "selected" : ""}>${v || "None"}</option>`).join("")}</select></label>` : ""}</div>` : ""}
       </div>` : ""}`;
     li.querySelector(".snip").textContent = (n.kids.length && !n.units.length ? (NAMES[n.tag] || n.tag) + " · " : "") + sn + span + (closed ? "" : "");
-    if (!S.editMode && S.inlineTagRow === n.id && S.rows.has(n.id)){
-      const tools = document.createElement("div"); tools.className = "quick-tag-tools inline-tag-tools";
-      tools.setAttribute("role", "group"); tools.setAttribute("aria-label", "Change selected tags");
-      const row = () => document.querySelector(`#order .trow[data-id="${n.id}"]`);
-      buildQuickTagTools(tools, pickedTop().length, (tag, apply, e) => {
-        anchored(n.id, apply);
-        if (e.detail === 0){ const el = row(); (el?.querySelector(`.inline-tag-tools [data-t="${tag}"]:enabled`) || el?.querySelector(".snip"))?.focus({ preventScroll:true }); }
-      }, () => row()?.querySelector(".quick-tag-more")?.focus({ preventScroll:true }));
-      li.insertBefore(tools, li.querySelector(".det"));
-    }
+    if (!S.editMode && tagRow?.n === n) addInlineTagTools(li, pickedTop().length, () => box.querySelector(`.trow[data-id="${n.id}"]`), fn => anchored(n.id, fn));
     li.querySelector(".tog")?.addEventListener("click", e => { e.stopPropagation(); if (S.open.has(n.id)) S.open.delete(n.id); else S.open.add(n.id); renderOrder(); });
     li.querySelectorAll(".oddfix").forEach(i => i.addEventListener("change", () => { const id = i.dataset.u; if (i.value.trim()) S.actual[id] = i.value.trim(); else delete S.actual[id]; after(); }));
     const act = li.querySelector(".act"); if (act){ const bad = n.units.filter(id => S.units.get(id)?.uni === false); act.value = S.actual[bad[0]] || ""; act.addEventListener("change", () => { bad.forEach(id => { if (act.value) S.actual[id] = act.value; else delete S.actual[id]; }); after(); }); }
@@ -3702,7 +3769,6 @@ function renderOrder(){
       else if (e.metaKey || e.ctrlKey){ if (S.rows.has(n.id)) S.rows.delete(n.id); else S.rows.add(n.id); S.anchor = n.id; }
       else { S.rows = new Set([n.id]); S.anchor = n.id; }
       S.focus = n.id; S.sel = new Set(pickedTop().flatMap(allUnits)); S.enter = p ? p.id : null;
-      S.inlineTagRow = S.rows.has(n.id) ? n.id : [...S.rows].pop() ?? null;
       S._shownFocus = n.id; anchored(n.id, renderAll); const u = S.units.get(allUnits(n).sort(bySeq)[0]); if (u) scrollToUnit(u);
     };
     li.addEventListener("click", e => { if (e.target.closest("select,input,button,.det,.inline-tag-tools")) return;
@@ -3714,7 +3780,7 @@ function renderOrder(){
     if (S.iso && findNode(S.iso) && n.id !== S.iso && !(chainOf(n.id) || []).some(a => a.id === S.iso)) li.classList.add("outside");
     li.querySelector(".snip").addEventListener("keydown", e => {
       if (e.key === "Enter"){ e.preventDefault(); pick(e); focusRow(n.id); }
-      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey && !e.shiftKey){ e.preventDefault(); walk1(e.key === "ArrowDown" ? 1 : -1, true); focusRow(S.focus); }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey && !e.shiftKey){ e.preventDefault(); walk1(e.key === "ArrowDown" ? 1 : -1); focusRow(S.focus); }
       if (e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")){ e.preventDefault(); e.key === "ArrowLeft" ? outdent(n) : indent(n); return; }
       if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")){ e.preventDefault(); if (!S.rows.has(n.id)) S.rows = new Set([n.id]); shiftBlock(e.key === "ArrowUp" ? -1 : 1); }
       if (e.key === "ArrowRight" && !e.altKey && n.kids.length && !S.open.has(n.id)){ e.preventDefault(); S.open.add(n.id); renderOrder(); focusRow(n.id); }
@@ -4305,7 +4371,7 @@ async function loadPDF(bytes, name, opts = {}){
     $("saveBtn").disabled = false;
     buildViewer(); updatePageNo();
     applySplits(); syncAdds(); syncObjs();
-    S.open.clear(); S.enter = null; S.iso = null; S.inlineTagRow = null; S.fix = {}; S.actual = {}; S.contrast = null; S.showContrast = false; $("cpanel").hidden = true; S.fileKey = await fileKey(bytes); S.savedWork = workState();
+    S.open.clear(); S.enter = null; S.iso = null; S.fix = {}; S.actual = {}; S.contrast = null; S.showContrast = false; $("cpanel").hidden = true; S.fileKey = await fileKey(bytes); S.savedWork = workState();
     const restored = !opts.sample && loadSavedWork(opts.recent);
     resetHistory(); showStart?.();
     if (opts.autoTag && !opts.sample && !restored){
@@ -4671,10 +4737,10 @@ function wireOtherChecks(){
   $("ufKeep")?.addEventListener("click", () => { S.opts.dropForms = []; record(); renderContrast(); });
   $("setAllFields")?.addEventListener("click", () => { document.querySelectorAll("#csum .chr.fd").forEach(row => { const v = row.querySelector("input").value.trim(); if (v) S.fieldDesc[row.dataset.k] = v; }); record(); renderContrast(); });
   document.querySelectorAll("#csum .chr.fd").forEach(row => { row.querySelector("button").addEventListener("click", () => { const v = row.querySelector("input").value.trim(); if (!v){ toast("Type what the field is for, like Your email."); return; } S.fieldDesc[row.dataset.k] = v; record(); renderContrast(); }); });
-  $("untagSel")?.addEventListener("click", () => { S.sel = new Set(S._untag.flat()); syncRowsFromSel(); $("cpanel").hidden = true; renderAll(); const u = S.units.get(S._untag[0][0]); if (u) scrollToUnit(u); });
+  $("untagSel")?.addEventListener("click", () => { S.sel = new Set(S._untag.flat()); syncRowsFromSel(); $("cpanel").hidden = true; renderAll(); showTagToolsForUnit(S.units.get(S._untag[0][0])); });
   $("untagDecor")?.addEventListener("click", () => { S._untag.flat().forEach(id => S.opts.decor[id] = 1); record(); renderContrast(); });
   document.querySelectorAll("#csum .chr.ut").forEach(row => { const ids = S._untag[+row.dataset.i];
-    const go = () => { S.sel = new Set(ids); syncRowsFromSel(); renderAll(); const u = S.units.get(ids[0]); if (u) scrollToUnit(u); row.closest(".chars")?.querySelectorAll(".chr").forEach(r => r.classList.toggle("cur", r === row)); };
+    const go = () => { S.sel = new Set(ids); syncRowsFromSel(); renderAll(); showTagToolsForUnit(S.units.get(ids[0])); row.closest(".chars")?.querySelectorAll(".chr").forEach(r => r.classList.toggle("cur", r === row)); };
     row.querySelector(".lb").addEventListener("click", go); row.querySelector(".utshow").addEventListener("click", go);
     row.querySelector(".utdec").addEventListener("click", () => { ids.forEach(id => S.opts.decor[id] = 1); record(); renderContrast(); }); });
   $("annFill")?.addEventListener("click", () => { annTagged().forEach(({ A }) => { if (!annDesc(A)) annOpts().desc[A.key] = annSuggest(A); }); record(); renderContrast(); });
@@ -4939,7 +5005,7 @@ function renderFields(){
 }
 const tsec = () => $("tsecH").closest(".sec");
 const setTsec = c => { tsec().classList.toggle("tcoll", c); $("tsecCar").textContent = c ? "▸" : "▾"; $("tsecH").setAttribute("aria-expanded", !c); try { localStorage.setItem("pts:tcoll", c ? "1" : ""); } catch {} };
-$("tsecH").addEventListener("click", e => { if (e.target.closest(".gear") || tsec().dataset.dragged){ delete tsec().dataset.dragged; return; } setTsec(!tsec().classList.contains("tcoll")); });
+$("tsecH").addEventListener("click", () => setTsec(!tsec().classList.contains("tcoll")));
 /* pop a sidebar section out into a panel you can drag anywhere; where it sits is remembered in this browser */
 function makePop(sec, head, btn, key, what, dx = 0){
   const set = (on, pos) => { sec.classList.toggle("floating", on); btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); btn.title = on ? `Put the ${what} back in the sidebar` : `Pop out the ${what} so you can move them next to your work`;
@@ -4953,7 +5019,6 @@ function makePop(sec, head, btn, key, what, dx = 0){
     head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); });
   try { const pp = localStorage.getItem(key); if (pp) set(true, JSON.parse(pp)); } catch {}
 }
-makePop(tsec(), $("tsecH"), $("popBtn"), "pts:pop", "tag buttons");
 makePop($("colSec"), $("csecH"), $("cpopBtn"), "pts:cpop", "column tools", 380);
 /* Columns section folds open and closed like the others */
 const setCsec = c => { $("colSec").classList.toggle("scoll", c); $("csecCar").textContent = c ? "▸" : "▾"; $("csecH").setAttribute("aria-expanded", !c); try { localStorage.setItem("pts:ccoll", c ? "1" : ""); } catch {} };
@@ -4961,7 +5026,6 @@ $("csecH").addEventListener("click", e => { const sec = $("colSec"); if (e.targe
 $("csecH").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); setCsec(!$("colSec").classList.contains("scoll")); } });
 try { if (localStorage.getItem("pts:ccoll")) setCsec(true); } catch {}
 $("colMake").addEventListener("click", () => addColumn("after"));
-$("tagOptsBtn").addEventListener("click", e => { const o = $("tagOpts"); o.hidden = !o.hidden; e.currentTarget.setAttribute("aria-expanded", !o.hidden);  });
 $("tsecH").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); setTsec(!tsec().classList.contains("tcoll")); } });
 try { if (localStorage.getItem("pts:tcoll")) setTsec(true); } catch {}
 const setOsec = c => { document.querySelector(".side").classList.toggle("ocoll", c); $("osecCar").textContent = c ? "▸" : "▾"; $("osecH").setAttribute("aria-expanded", !c); try { localStorage.setItem("pts:ocoll", c ? "1" : ""); } catch {} };
@@ -5024,21 +5088,18 @@ function selActions(){
 }
 function renderSelActs(){ const box = $("selActs"); if (!box) return; box.replaceChildren();
   for (const a of S.pages.length ? selActions().filter(a => !a.menu) : []){ const b = document.createElement("button"); b.type = "button"; b.className = "dellink" + (a.danger ? "" : " lnk"); b.textContent = a.label; b.title = a.title; if (a.id) b.id = a.id; b.addEventListener("click", e => a.run(e)); box.appendChild(b); } }
-let tagMenuReturnFocus = null;
-function openMenu(x, y, returnFocus = null){
+function openMenu(x, y){
   const m = $("cmenu"); const hasSel = selIds().length > 0; const rowsN = pickedTop().length; if (!hasSel && !rowsN && !S.enter) return;
-  hidePageTagTools(); tagMenuReturnFocus = returnFocus;
+  hidePageTagTools();
   m.dataset.kind = "tag"; m.style.width = "340px"; m.innerHTML = "";
   const info = document.createElement("div"); info.className = "msel"; info.innerHTML = $("selInfo").innerHTML; info.querySelector(".shwarn")?.remove(); m.appendChild(info);
   if (S.editMode){ const acts = selActions(); if (!acts.length){ closeMenu(); return; } const d = document.createElement("div"); d.innerHTML = `<hr>` + acts.map(a => `<button class="mi${a.danger ? " dellink" : ""}" data-act="${a.act}" title="${esc(a.title)}">${esc(a.label)}</button>`).join(""); m.appendChild(d);
     m.onclick = e => { const b = e.target.closest("button[data-act]"); const a = b && acts.find(x => x.act === b.dataset.act); if (!a) return; closeMenu(); a.run({ currentTarget:b, clientX:e.clientX, clientY:e.clientY }); };
     m.hidden = false; const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + "px"; return; }
-  /* two parts of one paragraph or list, on different pages or columns: join them */
-  const each = document.createElement("label"); each.className = "each"; each.innerHTML = `<input type="checkbox" ${$("eachChk").checked ? "checked" : ""}> Tag each item separately`; m.appendChild(each);
-  each.querySelector("input").addEventListener("change", e => { $("eachChk").checked = e.target.checked; renderSel(); updTagBtns(m); });
-  const box = document.createElement("div"); box.className = "tags mtags"; m.appendChild(box); buildTagButtons(box, closeMenu); updTagBtns(m);
-  /* two parts of one paragraph or list, on different pages or columns: join them */
-  if (canCombine(pickedTop())){ const cb = document.createElement("button"); cb.className = "btn mcomb"; cb.textContent = `⧉ Combine into one ${pickedTop()[0].tag}`; cb.title = "Join the selected tags into one tag, like a paragraph or list split across pages or columns"; cb.addEventListener("click", () => { closeMenu(); mergeRows(); }); box.querySelector(".tlv5").after(cb); }
+  const each = makeTagEach(); m.appendChild(each);
+  const box = document.createElement("div"); box.className = "tags mtags"; m.appendChild(box);
+  const run = (_, apply) => { closeMenu(); apply(); };
+  buildTagButtons(box, run); addCombineButton(box, run); updTagBtns(m);
   const acts = selActions().filter(a => !a.side); const extra = [];
   { const c = cellOfSel(); if (c) extra.push(`<div class="lpick"><div class="need" style="font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font:600 11px var(--mono)">${c.tag}</b><label>Col span <input type="number" min="1" id="mCs" value="${c.colspan || 1}" style="width:44px"></label><label>Row span <input type="number" min="1" id="mRs" value="${c.rowspan || 1}" style="width:44px"></label></div></div>`); }
   const Ln = listOfSel(); if (Ln) extra.push(`<div class="lpick"><label class="need" style="font-size:12px;display:flex;gap:6px;align-items:center">List type <select id="mListType" class="langsel" style="flex:1">${listTypeOptions(Ln.numbering || "")}</select></label></div>`);
@@ -5051,13 +5112,17 @@ function openMenu(x, y, returnFocus = null){
   m.onclick = e => { const b = e.target.closest("button[data-act]"); if (!b) return; const a = acts.find(x => x.act === b.dataset.act); if (!a) return; if (!a.keep) closeMenu(); a.run({ currentTarget:b, clientX:e.clientX, clientY:e.clientY }); };
   (m.querySelector(".tag-btn:not(:disabled)") || each.querySelector("input")).focus({ preventScroll:true });
 }
-function closeMenu(){ const m = $("cmenu"); if (m.dataset.kind === "meta") m.querySelectorAll(".mf").forEach(l => $("metaHold").appendChild(l)); m.hidden = true; m.style.width = ""; m.dataset.kind = ""; tagMenuReturnFocus = null; }
+function closeMenu(){ const m = $("cmenu"); if (m.dataset.kind === "meta") m.querySelectorAll(".mf").forEach(l => $("metaHold").appendChild(l)); m.hidden = true; m.style.width = ""; m.dataset.kind = ""; }
 document.addEventListener("pointerdown", e => { if (!e.target.closest("#cmenu") && !e.target.closest(".fmenu") && $("cmenu").dataset.kind === "tbox" && !$("cmenu").hidden){ $("tbOk")?.click(); if (!$("cmenu").hidden) closeMenu(); return; } if (!e.target.closest("#cmenu") && !e.target.closest(".fmenu") && !e.target.closest(".cpk") && !e.target.closest("#optBtn") && !e.target.closest("#linkLink") && !e.target.closest("#anchorLink") && !e.target.closest("#metaBtn") && !e.target.closest("#zoomFitMenu") && !e.target.closest("#zoomMode") && !e.target.closest("#alignBtn") && !e.target.closest("#fileBtn") && !e.target.closest("#stackBtn")) closeMenu(); }, true);
 document.addEventListener("pointerdown", e => { if (!e.target.closest("#pageTagTools")) hidePageTagTools(); }, true);
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if (!$("cmenu").hidden){ const restoreFocus = $("cmenu").dataset.kind === "tag" && tagMenuReturnFocus; e.stopImmediatePropagation(); closeMenu(); if (restoreFocus) restoreFocus(); }
-  else if (!$("pageTagTools").hidden){ e.stopImmediatePropagation(); hidePageTagTools($("pageTagTools").contains(document.activeElement)); }
+  if (!$("cmenu").hidden){ e.stopImmediatePropagation(); closeMenu(); return; }
+  const pageTools = $("pageTagTools");
+  const picker = e.target.closest(".quick-tag-tools") || (!pageTools.hidden ? pageTools : null);
+  const expanded = picker?.querySelector('.quick-tag-more[aria-expanded="true"]');
+  if (expanded){ e.preventDefault(); e.stopImmediatePropagation(); expanded.click(); expanded.focus({ preventScroll:true }); }
+  else if (!pageTools.hidden){ e.stopImmediatePropagation(); hidePageTagTools(pageTools.contains(document.activeElement)); }
 }, true);
 $("stage").addEventListener("scroll", () => { closeMenu(); hidePageTagTools(); }, { passive:true });
 $("pagesBox").addEventListener("contextmenu", e => {
@@ -5077,7 +5142,7 @@ $("order").addEventListener("contextmenu", e => {
 });
 
 /* ---------- wiring ---------- */
-buildTagButtons(); renderAll();
+renderAll();
 $("chooseBtn").addEventListener("click", () => $("fileInput").click());
 /* click the file name to rename it; exports use the new name */
 $("fileName").addEventListener("click", () => { if (!S.pages.length) return; const el = $("fileName"); const inp = document.createElement("input"); inp.className = "fnin"; inp.value = S.name.replace(/\.pdf$/i, ""); inp.setAttribute("aria-label", "File name");
@@ -5289,7 +5354,7 @@ document.addEventListener("keydown", e => {
   if (e.altKey) return;
   const k = e.key.toLowerCase(); const t = S.editMode ? null : (e.shiftKey && TAG_BTNS.find(x => x.skey === k)) || TAG_BTNS.find(x => x.key === k);
   if (t && t.lv && (selIds().length || S.rows.size)){ e.preventDefault(); if (canWrap(t.t)) wrapRows(t.t); else toast(`Select ${WRAPS[t.t].filter(x => x !== "Caption").join(" or ")} tags to wrap them in ${t.t}.`); }
-  else if (t && selIds().length){ e.preventDefault(); if (!canTagContent()){ toast("Several tags are selected. Use a Wrap in button, or select one tag or untagged content."); } else $("eachChk").checked ? applyTagEach(t.t) : applyTag(t.t); }
+  else if (t && selIds().length){ e.preventDefault(); if (!canTagContent()){ toast("Several tags are selected. Use a Wrap in button, or select one tag or untagged content."); } else S.tagEach ? applyTagEach(t.t) : applyTag(t.t); }
   else if (k === "v"){ togglePreview(); }
   else if (k === "z" && S.pages.length){ setZoomTool(!S.zoomTool); }
   else if (k === "e" && S.pages.length){ setEditMode(!S.editMode); }
@@ -5297,7 +5362,7 @@ document.addEventListener("keydown", e => {
   /* editor: arrow keys nudge 1 pt, Shift for 10 */
   else if (S.editMode && S.esel.length && /^arrow(up|down|left|right)$/.test(k)){ e.preventDefault(); const d = e.shiftKey ? 10 : 1; const dx = k === "arrowleft" ? -d : k === "arrowright" ? d : 0, dy = k === "arrowup" ? d : k === "arrowdown" ? -d : 0;
     editObjs().forEach(o => moveObj(o, dx, dy)); clearTimeout(S.nudgeT); changed(); renderAll(); S.nudgeT = setTimeout(record, 400); }
-  else if (k === "s" && !e.shiftKey && !S.editMode){ const c = $("eachChk"); c.checked = !c.checked; renderSel(); toast(c.checked ? "Tag each item separately: on" : "Tag each item separately: off", 1500); }
+  else if (k === "s" && !e.shiftKey && !S.editMode){ setTagEach(!S.tagEach); toast(S.tagEach ? "Tag each item separately: on" : "Tag each item separately: off", 1500); }
   else if (k === "n" && !S.editMode && colSelBox()){ e.preventDefault(); addColumn("after"); }
   else if (S.editMode && S.etool && (k === "enter" || k === "escape")){ e.preventDefault(); if (k === "enter") finishPen(true); else { v0Clear(draw?.v); draw = null; setTool(S.etool); } }
   else if (k === "escape" && S.editMode && S.ptEdit){ S.ptEdit = null; drawOverlays(); }
@@ -5330,7 +5395,7 @@ let closeArm = 0;
 function closeDoc(){
   flushRecent(S.fileKey);
   try { S.pdf?.destroy?.(); S.previewPdf?.destroy?.(); } catch {}
-  Object.assign(S, { name:"", bytes:null, pdf:null, fileKey:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, inlineTagRow:null, enter:null, iso:null, cur:0, zc:[], previewPdf:null, previewDirty:true, trange:null, fix:{}, actual:{}, contrast:null, showContrast:false, views:[], sample:false });
+  Object.assign(S, { name:"", bytes:null, pdf:null, fileKey:null, pages:[], units:new Map(), tree:[], sel:new Set(), rows:new Set(), focus:null, enter:null, iso:null, cur:0, zc:[], previewPdf:null, previewDirty:true, trange:null, fix:{}, actual:{}, contrast:null, showContrast:false, views:[], sample:false });
   S.opts = defaultOpts(); S.fieldDesc = {}; S.blobs?.clear?.(); $("pagesBox").replaceChildren(); $("fileName").textContent = "No file"; $("fileName").title = "";
   $("docTitle").value = ""; setDocLang("en-US"); $("saveBtn").disabled = true; $("cpanel").hidden = true; $("opanel").hidden = true; closeMenu(); if (S.preview) togglePreview();
   S.savedWork = null; resetHistory(); renderAll(); updDirty(); updatePageNo(); showStart();
