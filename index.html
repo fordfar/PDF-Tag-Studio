@@ -516,7 +516,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
   <header class="bar">
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 1.4H11.8L16.6 6.2V17.4A1.4 1.4 0 0 1 15.2 18.8H4.8A1.4 1.4 0 0 1 3.4 17.4V6.2Z"/><circle cx="10" cy="5.2" r="1.2"/><path d="M10.9 4.3C12.6 2 15.5 .2 18.6 .4"/><path d="M6.6 9.6h6.8M6.6 12.6h6.8M6.6 15.6h5.1"/></g></svg>
-      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.6.2</span>
+      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.6.3</span>
     </div>
     <span class="file" id="fileName" role="button" tabindex="0" title="Click to rename">No file</span>
     <div class="spacer"></div>
@@ -899,11 +899,18 @@ function analyzePage(P){
   const run = (ops, res, gs0, cur, depth) => {
   let gs = { ...gs0, ctm:gs0.ctm.slice() };
   const stack = []; let Tm = [1,0,0,1,0,0], Tlm = [1,0,0,1,0,0];
-  let pathStart = -1, pathPts = []; const mcs = [];
+  let pathStart = -1, pathPts = [], clipText = []; const mcs = [];
   const add = (kind, k0, k1, pts, extra = {}) => {
     let mcid = null; for (let j = mcs.length - 1; j >= 0; j--) if (mcs[j].mcid != null){ mcid = mcs[j].mcid; break; }
     const mcArt = mcs.some(e => e.tag === "Artifact");
-    units.push({ id:`${P.i}:${cur}:${k0}`, page:P.i, inst:cur, k0, k1, kind, bbox:bboxOf(pts), seq:seq++, mcid, mcArt, ...extra });
+    const u = { id:`${P.i}:${cur}:${k0}`, page:P.i, inst:cur, k0, k1, kind, bbox:bboxOf(pts), seq:seq++, mcid, mcArt, ...extra };
+    units.push(u);
+    if (kind !== "text" || (u.tr !== 3 && u.tr !== 7)){
+      for (const clip of gs.clips || []) for (const text of clip){
+        if (!u.bbox || overlaps(u.bbox, text.bbox)) text.clipPainted = true;
+      }
+    }
+    return u;
   };
   const T = (tx, ty) => { Tlm = mul([1,0,0,1,tx,ty], Tlm); Tm = Tlm.slice(); };
   const show = (arr, k) => {
@@ -917,7 +924,9 @@ function analyzePage(P){
     const s = Math.abs(gs.size); const y0 = gs.rise - 0.22 * s, y1 = gs.rise + 0.86 * s;
     const M = mul(Tm, gs.ctm);
     const pts = [ap(M,0,y0), ap(M,adv,y0), ap(M,0,y1), ap(M,adv,y1)];
-    add("text", k, k, pts, { gl, M, y0, y1, two:!!fi.two, opn:ops[k].op, fres:res, fname:gs.font, h: s * Math.hypot(M[2], M[3]), fill:gs.fill ? gs.fill.map(c => Math.max(0, Math.min(1, c))) : null, bold:/bold|black|heavy|ultra/i.test(fi.base || "") || gs.Tr === 2, tr:gs.Tr || 0, fcs:gs.fcs, font:(fi.base || "").replace(/^[A-Z]{6}\+/, ""), uni:fi.uni !== false, ctm:gs.ctm.slice(), fsize:gs.size, th:gs.Th, rise:gs.rise || 0 });
+    const mode = gs.Tr || 0;
+    const u = add("text", k, k, pts, { gl, M, y0, y1, two:!!fi.two, opn:ops[k].op, fres:res, fname:gs.font, h: s * Math.hypot(M[2], M[3]), fill:gs.fill ? gs.fill.map(c => Math.max(0, Math.min(1, c))) : null, bold:/bold|black|heavy|ultra/i.test(fi.base || "") || mode === 2, tr:mode, fcs:gs.fcs, font:(fi.base || "").replace(/^[A-Z]{6}\+/, ""), uni:fi.uni !== false, ctm:gs.ctm.slice(), fsize:gs.size, th:gs.Th, rise:gs.rise || 0 });
+    if (mode === 7 && u.bbox) clipText.push(u);
     Tm = mul([1,0,0,1,adv,0], Tm);
   };
   for (let k = 0; k < ops.length; k++){
@@ -932,7 +941,8 @@ function analyzePage(P){
         mcs.push({ tag:a[0]?.name, mcid }); break; }
       case "EMC": mcs.pop(); break;
       case "cm": if (a.length === 6) gs.ctm = mul(a, gs.ctm); break;
-      case "BT": Tm = [1,0,0,1,0,0]; Tlm = [1,0,0,1,0,0]; break;
+      case "BT": Tm = [1,0,0,1,0,0]; Tlm = [1,0,0,1,0,0]; clipText = []; break;
+      case "ET": if (clipText.length) gs.clips = [...(gs.clips || []), clipText]; clipText = []; break;
       case "Tf": gs.font = a[0]?.name; gs.size = a[1] ?? 0; break;
       case "g": gs.fill = [a[0], a[0], a[0]]; gs.fcs = 1; break;
       case "G": gs.stroke = [a[0], a[0], a[0]]; gs.scs = 1; break;
@@ -1066,7 +1076,11 @@ function textOf(ids, orig){
   if (ids.some(id => S.units.get(id)?.tbox)) return ids.map(id => S.units.get(id)?.tbox ? S.units.get(id).tbox.text.replace(/\n/g, " ") : textOf([id], orig)).join(" ").replace(/\s+/g, " ").trim();
   if (!orig && S.opts?.txt && ids.some(id => S.opts.txt[id] != null)) return ids.map(id => S.opts.txt[id] ?? textOf([id])).join(" ").replace(/\s+/g, " ").trim();
   { const us0 = ids.map(id => S.units.get(id)).filter(u => u?.bbox); if (us0.some(u => u.piece)) return us0.sort((a, b) => a.page - b.page || a.seq - b.seq).map(u => u.piece ? glyphText(u) : textOf([u.id])).join(" ").replace(/\s+/g, " ").trim(); }
-  const txt = []; const us = ids.map(id => S.units.get(id)).filter(u => u?.bbox);
+  const us = ids.map(id => S.units.get(id)).filter(u => u?.bbox);
+  return clippedTextOf(us, orig) || textItemsOf(us);
+}
+function textItemsOf(us){
+  const txt = [];
   const byPage = new Map(); us.forEach(u => { if (!byPage.has(u.page)) byPage.set(u.page, []); byPage.get(u.page).push(u); });
   for (const [pg, list] of [...byPage].sort((a, b) => a[0] - b[0])) for (const t of S.pages[pg].texts) if (list.some(u => inside(u.bbox0 || u.bbox, t.x, t.y, 1.5))) txt.push(t.s.trim());
   return txt.join(" ").replace(/\s+/g, " ").trim();
@@ -2595,19 +2609,40 @@ function toLines(us){
 
 /* ---------- auto-tagging ---------- */
 const autoTagTopDown = (a, b) => a.top - b.top || a.left - b.left;
+const RTL_LANG = /^(ar|fa|he|ur|ps|dv|yi|ug)(-|$)/i;
 
-function autoTagRuns(page){
-  const runs = [];
-  for (const u of page.units){
-    if (u.kind !== "text" || !u.bbox || u.isSplit || isDel(u) || u.tr === 3 || u.tr === 7 || u.mcArt || S.opts.decor?.[u.id] || S.opts.decor?.[u.parent]) continue;
+function autoTagRuns(page, units = page.units, original = false, tagged = null){
+  const runs = [], masks = new Map();
+  for (const u of units){
+    if (u.kind !== "text" || !u.bbox || u.isSplit || isDel(u) || u.tr === 3 || (u.tr === 7 && !u.clipPainted) || u.mcArt || S.opts.decor?.[u.id] || S.opts.decor?.[u.parent]) continue;
     const [left, top, width, height] = vrect(u.bbox, page.vp1);
     if (width <= 0 || height <= 0) continue;
-    const text = (S.actual[u.id] ?? S.opts.txt?.[u.id] ?? u.tbox?.text ?? (glyphText(u).trim() || textOf([u.id]))).trim();
+    const replacement = original ? null : S.actual[u.id] ?? S.opts.txt?.[u.id];
+    const glyphs = glyphText(u);
+    const source = u.tr === 7 ? glyphs : glyphs.trim();
+    const raw = replacement ?? u.tbox?.text ?? (source || textItemsOf([u]));
+    const text = u.tr === 7 ? raw : raw.trim();
     if (!text) continue;
-    runs.push({ unit:u, text, left, right:left + width, top, bottom:top + height, center:top + height / 2,
-      height, size:u.tbox?.size || u.h || height, bold:!!(u.bold || u.tbox?.bold) });
+    const run = { unit:u, text, left, right:left + width, top, bottom:top + height, center:top + height / 2,
+      height, size:u.tbox?.size || u.h || height, bold:!!(u.bold || u.tbox?.bold) };
+    if (u.tr === 7){
+      // A color layer can redraw the same glyph mask at the same position.
+      const key = JSON.stringify([text, u.font, ...u.bbox.map(position => Math.round(position * 100))]);
+      const previous = masks.get(key);
+      if (previous != null){ if (tagged?.has(u.id) && !tagged.has(runs[previous].unit.id)) runs[previous] = run; continue; }
+      masks.set(key, runs.length);
+    }
+    runs.push(run);
   }
   return runs;
+}
+
+function clippedTextOf(units, original){
+  if (!units.length || !units.every(u => u.tr === 7 && u.clipPainted)) return "";
+  const byPage = new Map();
+  for (const u of units){ if (!byPage.has(u.page)) byPage.set(u.page, []); byPage.get(u.page).push(u); }
+  const rtl = RTL_LANG.test(S.docLang || "");
+  return [...byPage].sort((a, b) => a[0] - b[0]).flatMap(([pg, us]) => autoTagLines(autoTagRuns(S.pages[pg], us, original), rtl).map(line => line.text)).join(" ");
 }
 
 function autoTagLines(runs, rtl){
@@ -2630,7 +2665,14 @@ function autoTagLines(runs, rtl){
       const bottom = parts.reduce((y, r) => Math.max(y, r.bottom), primary.bottom);
       const ordered = rtl ? parts.slice().reverse() : parts;
       const bbox = parts.reduce((b, r) => union(b, r.unit.bbox), null);
-      lines.push({ left, right, top, bottom, bbox, size:primary.size, bold, text:ordered.map(r => r.text).join(" "), ids:ordered.map(r => r.unit.id) });
+      const text = ordered.reduce((out, r, i) => {
+        const prev = ordered[i - 1];
+        const gap = prev ? rtl ? prev.left - r.right : r.left - prev.right : 0;
+        const adjacentGlyphs = prev?.unit.tr === 7 && r.unit.tr === 7 && gap < Math.min(prev.size, r.size) * 0.15;
+        return out + (i && !adjacentGlyphs ? " " : "") + r.text;
+      }, "").replace(/\s+/g, " ").trim();
+      if (!text) return;
+      lines.push({ left, right, top, bottom, bbox, size:primary.size, bold, text, ids:ordered.map(r => r.unit.id) });
     };
     let right = -Infinity;
     for (const run of row.sort((a, b) => a.left - b.left)){
@@ -2731,7 +2773,7 @@ function autoTagPromotions(nodes, pages, bodySize, rtl){
 function autoTagPlan(){
   const nodes = flat();
   const tagged = new Set(nodes.flatMap(({ n }) => n.units));
-  const pages = S.pages.map(page => ({ page, runs:autoTagRuns(page) }));
+  const pages = S.pages.map(page => ({ page, runs:autoTagRuns(page, page.units, false, tagged) }));
   const fontWeights = new Map();
   let weight = 0, boldWeight = 0;
   for (const { runs } of pages) for (const run of runs){
@@ -2741,7 +2783,7 @@ function autoTagPlan(){
     if (run.bold) boldWeight += count;
   }
   const bodySize = [...fontWeights].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] || 12;
-  const rtl = /^(ar|fa|he|ur|ps|dv|yi|ug)(-|$)/i.test(S.docLang || "");
+  const rtl = RTL_LANG.test(S.docLang || "");
   const blocks = [];
   for (const { page, runs } of pages){
     const lines = autoTagReadingOrder(page, autoTagLines(runs.filter(r => !tagged.has(r.unit.id)), rtl), bodySize, rtl);
@@ -3911,17 +3953,25 @@ const mtx = m => m.map(fmtNum).join(" ");
 function streamChunks(src, ops, res, gs0, cur, depth, pi, ctr){
   let st = []; const stStack = []; const chunks = [];
   let gs = { ...gs0 }; const gsStack = []; let Tm = [1,0,0,1,0,0], Tlm = [1,0,0,1,0,0];
-  let pathStart = -1, pathTexts = [], hasW = false; const oc = [], mstack = [];
+  let pathStart = -1, pathTexts = [], hasW = false, clipShows = []; const oc = [], mstack = [];
   const setK = (k, t) => { const i = st.findIndex(e => e.k === k); if (i >= 0) st.splice(i, 1); st.push({ k, t }); };
   const setColor = (k, t, resets) => { const i = st.findIndex(e => e.k === k); const prev = i >= 0 ? st[i].t : null; if (i >= 0) st.splice(i, 1); st.push({ k, t: resets || !prev ? t : prev.split("\n")[0] + "\n" + t }); };
-  const pre = () => st.map(e => e.k === "cm" ? mtx(e.m) + " cm" : e.t).join("\n");
+  const textState = (s, mode) => [s.font && `${N(s.font)} ${fmtNum(s.size)} Tf`, `${fmtNum(s.Tc)} Tc`, `${fmtNum(s.Tw)} Tw`, `${fmtNum(s.Th * 100)} Tz`, `${fmtNum(s.rise)} Ts`, `${fmtNum(s.TL)} TL`, `${mode} Tr`].filter(Boolean).join("\n");
+  const pre = textMode => {
+    const replay = textMode !== 3;
+    const state = st.filter(e => replay || e.k !== "textClip").map(e => e.k === "cm" ? mtx(e.m) + " cm" : e.t);
+    if (textMode != null || st.some(e => e.k === "textClip")) state.push(textState(gs, textMode ?? gs.Tr));
+    return state.join("\n");
+  };
+  const showText = arr => `[${arr.map(el => typeof el === "number" ? fmtNum(el) : `<${Array.from(el?.str || [], b => b.toString(16).padStart(2, "0")).join("")}>`).join(" ")}] TJ`;
+  const rememberClip = arr => { if (gs.Tr >= 4) clipShows.push(`${textState(gs, 7)}\n${mtx(Tm)} Tm\n${showText(arr)}`); };
   const T = (tx, ty) => { Tlm = mul([1,0,0,1,tx,ty], Tlm); Tm = Tlm.slice(); };
   const advance = arr => { const fi = fontInfo(res, gs.font); let adv = 0;
     for (const el of arr){ if (typeof el === "number"){ adv -= el / 1000 * gs.size * gs.Th; continue; } const b = el?.str; if (!b) continue;
       if (fi.two){ for (let j = 0; j + 1 < b.length; j += 2){ const code = (b[j] << 8) | b[j+1]; adv += (fi.w(code) * gs.size + gs.Tc) * gs.Th; } }
       else for (const code of b) adv += (fi.w(code) * gs.size + gs.Tc + (code === 32 ? gs.Tw : 0)) * gs.Th; }
     Tm = mul([1,0,0,1,adv,0], Tm); };
-  const chunk = (id, body) => chunks.push({ id, pre:pre(), body, oc:oc.slice(), res });
+  const chunk = (id, body, textMode) => chunks.push({ id, pre:pre(textMode), body, oc:oc.slice(), res });
   for (let k = 0; k < ops.length; k++){
     const o = ops[k], a = o.args, t = src.slice(o.start, o.end);
     switch (o.op){
@@ -3940,15 +3990,20 @@ function streamChunks(src, ops, res, gs0, cur, depth, pi, ctr){
       case "Tz": gs.Th = (a[0] ?? 100) / 100; setK("Tz", t); break;
       case "TL": gs.TL = a[0] ?? 0; setK("TL", t); break;
       case "Ts": gs.rise = a[0] ?? 0; setK("Ts", t); break;
-      case "Tr": setK("Tr", t); break;
-      case "BT": Tm = [1,0,0,1,0,0]; Tlm = [1,0,0,1,0,0]; break;
+      case "Tr": gs.Tr = a[0] ?? 0; setK("Tr", t); break;
+      case "BT": Tm = [1,0,0,1,0,0]; Tlm = [1,0,0,1,0,0]; clipShows = []; break;
+      case "ET":
+        // Text outlines become part of the graphics state at ET and stay active until Q.
+        if (clipShows.length) st.push({ k:"textClip", t:`/Artifact <</ActualText ()>> BDC\nBT\n${clipShows.join("\n")}\nET\nEMC` });
+        clipShows = []; break;
       case "Td": T(a[0] ?? 0, a[1] ?? 0); break;
       case "TD": gs.TL = -(a[1] ?? 0); setK("TL", fmtNum(gs.TL) + " TL"); T(a[0] ?? 0, a[1] ?? 0); break;
       case "Tm": if (a.length === 6){ Tlm = a.slice(); Tm = a.slice(); } break;
       case "T*": T(0, -gs.TL); break;
-      case "Tj": case "TJ": chunk(`${pi}:${cur}:${k}`, `BT\n${mtx(Tm)} Tm\n${t}\nET`); advance(o.op === "Tj" ? [a[0]] : (Array.isArray(a[0]) ? a[0] : [])); break;
-      case "'": chunk(`${pi}:${cur}:${k}`, `BT\n${mtx(Tlm)} Tm\n${t}\nET`); T(0, -gs.TL); advance([a[0]]); break;
-      case "\"": chunk(`${pi}:${cur}:${k}`, `BT\n${mtx(Tlm)} Tm\n${t}\nET`); gs.Tw = a[0] ?? 0; gs.Tc = a[1] ?? 0; setK("Tw", fmtNum(gs.Tw) + " Tw"); setK("Tc", fmtNum(gs.Tc) + " Tc"); T(0, -gs.TL); advance([a[2]]); break;
+      case "Tj": case "TJ": { const arr = o.op === "Tj" ? [a[0]] : (Array.isArray(a[0]) ? a[0] : []);
+        rememberClip(arr); chunk(`${pi}:${cur}:${k}`, `BT\n${mtx(Tm)} Tm\n${t}\nET`, gs.Tr >= 4 ? gs.Tr - 4 : undefined); advance(arr); break; }
+      case "'": chunk(`${pi}:${cur}:${k}`, `BT\n${mtx(Tlm)} Tm\n${t}\nET`, gs.Tr >= 4 ? gs.Tr - 4 : undefined); T(0, -gs.TL); rememberClip([a[0]]); advance([a[0]]); break;
+      case "\"": chunk(`${pi}:${cur}:${k}`, `BT\n${mtx(Tlm)} Tm\n${t}\nET`, gs.Tr >= 4 ? gs.Tr - 4 : undefined); gs.Tw = a[0] ?? 0; gs.Tc = a[1] ?? 0; setK("Tw", fmtNum(gs.Tw) + " Tw"); setK("Tc", fmtNum(gs.Tc) + " Tc"); T(0, -gs.TL); rememberClip([a[2]]); advance([a[2]]); break;
       case "Do": {
         const xo = lk(lk(res, "XObject"), a[0]?.name);
         if (isForm(xo) && depth < 12){ const my = ++ctr.n; chunks.push({ id:`F${pi}:${my}`, pre:pre(), xo, my, gsAt:{ ...gs }, oc:oc.slice(), form:true }); }
@@ -4046,7 +4101,7 @@ async function buildOutput(opts = {}){
     const L2 = c.body.split("\n"); const tf = /\/(\S+)\s+([\d.+-]+)\s+Tf/.exec([...(c.pre || "").matchAll(/\/\S+\s+[\d.+-]+\s+Tf/g)].pop()?.[0] || ""); const size = tf ? +tf[2] : Math.abs((u.y1 - u.y0) / 1.08) || 10;
     const op = L2.slice(2, -1).join("\n"); return [L2[0], L2[1], `/${nm2} ${fmtNum(size)} Tf`, (/['"]\s*$/.test(op) ? "T* " : "") + `${ffonts.get(blob).encodeText(unitText(u)).toString()} Tj`, "ET"].join("\n"); };
   const rank = readingRank(); indexUnits();
-  const GS0 = { font:null, size:0, Tc:0, Tw:0, Th:1, TL:0, rise:0 };
+  const GS0 = { font:null, size:0, Tc:0, Tw:0, Th:1, TL:0, rise:0, Tr:0 };
   const SKIP = ["/Length", "/Filter", "/DecodeParms", "/StructParents", "/StructParent"];
   /* pass A: order every stream bottom-up; text boxes (forms) are split where reading order leaves and re-enters them */
   const orderStream = (src, res, gs0, cur, depth, pi, ctr) => {
@@ -4093,7 +4148,7 @@ async function buildOutput(opts = {}){
   /* export for a layout editor: each paragraph's scattered bits of text are rewritten as one text object, line by line, looking the same */
   const lgrp = new Map();
   if (opts.layout){ const cand = new Map();
-    for (const u of S.units.values()){ if (u.kind !== "text" || !u.bbox || u.piece || u.isSplit || u.add || isDel(u) || u.th == null) continue;
+    for (const u of S.units.values()){ if (u.kind !== "text" || !u.bbox || u.piece || u.isSplit || u.add || isDel(u) || u.th == null || u.tr >= 4) continue;
       if (S.fix[u.id] || S.opts.txt?.[u.id] != null || S.opts.xf?.[u.id] || S.opts.crop?.[u.id] || S.opts.track?.[u.id] || S.opts.wsp?.[u.id] || swapFont(u) || S.actual[u.id]) continue;
       const n = nodeOfUnit.get(u.id), j = joinOf(u.id); const k = n && !isGroup(n) ? "n" + n.id : j ? "j" + j[0] : null; if (!k) continue;
       const kk = k + "|" + u.page + "|" + u.inst; if (!cand.has(kk)) cand.set(kk, []); cand.get(kk).push(u); }
@@ -4202,6 +4257,8 @@ async function buildOutput(opts = {}){
     /* links, form fields and annotations get finished below, once their annotation is known */
     if (n.obj){ objEls.set(n.obj, { ref, n, parent:parentRef, K }); return ref; }
     const d = { Type:"StructElem", S:type, P:parentRef, K };
+    const clipped = !n.kids.length && clippedTextOf(n.units.map(id => S.units.get(id)).filter(Boolean));
+    if (clipped) d.ActualText = PDFHexString.fromText(clipped);
     if (n.tag === "Figure" || n.tag === "Image"){
       if (figAlt(n)) d.Alt = PDFHexString.fromText(figAlt(n));
       const capIds = new Set(n.kids.filter(k => k.tag === "Caption").flatMap(allUnits));
