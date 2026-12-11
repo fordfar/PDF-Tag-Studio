@@ -92,8 +92,6 @@ button{cursor:pointer}
 .tsec-h .car{font-size:12px;margin-right:6px}
 .dellink{display:block;margin:10px 0 0 auto;border:0;background:none;padding:2px 0;font-size:11px;color:var(--muted);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .dellink:hover{color:var(--danger)}
-.ltrow label{display:inline-flex;gap:4px;align-items:center}.ltrow input{border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:2px 4px;font-size:12px;color:var(--fg)}
-.ltrow{margin-top:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ltrow .need{font-size:11px}
 .cxopt{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}.cxopt .need{min-width:70px;font-size:11px}.cxopt input[type=color]{width:26px;height:22px;border:1px solid var(--line);border-radius:4px;padding:0;background:none}
 .cxnow{font-size:11px}
 .whow{font-size:11px;margin-top:2px}
@@ -117,8 +115,12 @@ body.picking .sheet svg{cursor:crosshair}
 .ov-lnk path{fill:none;stroke:var(--accent);stroke-width:1.3;stroke-linecap:round}
 .ov-anc circle{fill:var(--panel);stroke:var(--accent);stroke-width:1.2}.ov-anc text{font-size:10px;fill:var(--accent)}
 .ov-tr{fill:color-mix(in srgb,var(--accent) 30%,transparent);stroke:none}
-.sec.tcoll .tbody,.sec.tcoll #selInfo,.sec.tcoll #target{display:none!important}
-.shwarn{margin-top:6px;color:var(--warn);font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.selection-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 16px 6px}
+.selection-bar .sel-info{margin:0;color:var(--muted);font-size:12px}
+.selection-bar .target{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.selection-bar .target b{font-family:var(--mono)}
+.selection-bar .btn{padding:2px 6px;font-size:12px}
+.shwarn{color:var(--warn);font-size:12px}
 .shwarn .btn{font-size:12px;padding:2px 10px}
 .side.ocoll .walk,.side.ocoll .seg,.side.ocoll #lcrumbs,.side.ocoll #order{display:none!important}
 .side:has(> .cpanel:not([hidden])){overflow:hidden}
@@ -271,9 +273,7 @@ body.zooming .ov-drag{fill:rgb(36 87 214 / .06);stroke:rgb(36 87 214 / .45);stro
 .each .chip{margin-left:auto}
 .ddot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:6px;vertical-align:1px}
 .gear{border:0;background:none;color:var(--muted);font-size:13px;line-height:1;padding:2px 4px;border-radius:5px;cursor:pointer}.gear:hover,.gear.on{color:var(--fg);background:color-mix(in srgb,var(--muted) 14%,transparent)}
-.sec.floating{position:fixed;z-index:60;width:360px;max-height:85vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / .18);padding:10px 14px}
-.sec.floating .tsec-h{cursor:move}
-body.editing #tsecWrap,body.editing #colSec,body.editing #target,body.editing #cellRow,body.editing #listTypeRow{display:none!important}
+body.editing #selectionBar,body.editing #colSec{display:none!important}
 .esec{display:none}body.editing .esec{display:block}
 #stackBtn,#stackSep{display:none!important}
 body.editing .order-head,body.editing #order,body.editing #lcrumbs,body.editing #editBar,body.editing #previewBtn,body.editing #contrastBtn,body.editing #cpanel,body:not(.editing) #eFramesL{display:none!important}
@@ -299,11 +299,7 @@ body.editing .order-head,body.editing #order,body.editing #lcrumbs,body.editing 
 .cpk-sw{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);flex:none;margin-right:auto}.cpk-eye{padding:2px 7px}
 .cpk-hex{font:12px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--fg)}.cpk-hex.bad{border-color:var(--danger)}
 .sugrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sugrow .btn{font-size:12px}.sugrow .btn:not(.primary){color:var(--fg)}.sugrow .sugg.on{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
-.placerow{cursor:default}.placerow select{font-size:12px}
 .sub{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 6px;font-weight:600}
-.target{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:10px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line))}
-.target b{font-family:var(--mono)}
-.target .btn{margin-left:auto;padding:2px 8px;font-size:12px}
 .build{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .build .btn{justify-content:center;font-size:12px;padding:5px 8px}
 .row{padding-left:calc(8px + var(--gut,0px))}
@@ -403,6 +399,11 @@ body.zooming .sheet svg:active{cursor:crosshair}
 .sw i{width:16px;height:16px;border-radius:4px;border:1px solid var(--line);display:inline-block}
 .ci .fix{color:var(--fg);font-weight:600}
 .colorrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px}
+.color-tools[open]{flex-basis:100%}
+.color-tools summary{display:inline-flex;width:max-content;cursor:pointer}
+.color-tools summary::before{content:"▸";font-size:11px}
+.color-tools[open] summary::before{content:"▾"}
+.color-tools .colorrow{margin:6px 0 0}
 .colorrow .cw{font-size:12px;font-weight:600;flex-basis:100%}
 .colorrow input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 .colorrow input[type=text]{width:84px;font-family:var(--mono);font-size:12px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 6px}
@@ -478,15 +479,15 @@ body.zooming .sheet svg:active{cursor:crosshair}
 .wsel{font-size:12px;max-width:220px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg)}
 .ov-col rect{fill:color-mix(in srgb,var(--accent) 10%,transparent);stroke:var(--accent);stroke-width:2.5}.ov-col text{font:700 30px var(--sans,sans-serif);fill:var(--accent)}
 
-.colbar{padding:8px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}.colchips{display:flex;flex-wrap:wrap;gap:6px}
+.column-tools{padding:4px 16px 10px}
+.column-tools summary{display:inline-flex;width:max-content;cursor:pointer;font-size:12px;padding:3px 8px}
+.column-tools summary::before{content:"▸";font-size:11px}
+.column-tools[open] summary::before{content:"▾"}
+.colbar{padding-top:8px;display:flex;flex-direction:column;gap:6px}.colchips{display:flex;flex-wrap:wrap;gap:6px}
 .colchip{display:inline-flex;align-items:center;gap:5px;padding:3px 4px 3px 6px;border:1px solid var(--line);border-radius:14px;background:var(--panel);cursor:grab;font-size:12px;user-select:none;touch-action:none}.colchip .grip{color:var(--muted);font-size:11px}.colchip.dragging{cursor:grabbing;border-color:var(--accent);box-shadow:0 2px 8px rgb(0 0 0 / .18);background:var(--panel)}
 .colhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.colhead .sub{margin:0}.colhead .btn{font-size:12px;padding:3px 8px}.cedit{font-size:12px;width:110px;padding:1px 4px;border:1px solid var(--accent);border-radius:4px}.colchip b{color:var(--accent)}
 .colchip .x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 4px}.colact{display:flex;gap:6px}
-#colTool.on{background:color-mix(in srgb,var(--accent) 15%,var(--panel));border-color:var(--accent)}
-#colTool{align-self:flex-start;width:auto;padding:3px 10px;font-size:12px}
 .colbar .need{font-size:12px;line-height:1.4}
-.csec .colbar{padding:8px 0 0;border:0}.csec.scoll .sbody{display:none}
-#colMake{width:100%;font-size:12px;display:flex;justify-content:center;gap:6px}#colMake kbd{font:600 9px var(--mono);opacity:.6}
 .cknote{font-size:12px;line-height:1.45;color:var(--muted);background:color-mix(in srgb,var(--accent) 6%,var(--panel));border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:8px}
 .beta{font:600 10px var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
 .mvwrap{position:fixed;inset:0;background:rgb(0 0 0 / .35);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -515,13 +516,13 @@ body.zooming .sheet svg:active{cursor:crosshair}
   <header class="bar">
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 1.4H11.8L16.6 6.2V17.4A1.4 1.4 0 0 1 15.2 18.8H4.8A1.4 1.4 0 0 1 3.4 17.4V6.2Z"/><circle cx="10" cy="5.2" r="1.2"/><path d="M10.9 4.3C12.6 2 15.5 .2 18.6 .4"/><path d="M6.6 9.6h6.8M6.6 12.6h6.8M6.6 15.6h5.1"/></g></svg>
-      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.5.0</span>
+      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.6.2</span>
     </div>
     <span class="file" id="fileName" role="button" tabindex="0" title="Click to rename">No file</span>
     <div class="spacer"></div>
     <span class="titlewrap"><input id="titleInline" class="titleinline" placeholder="Document title" aria-label="Document title"><button class="btn" id="metaBtn" aria-haspopup="dialog" title="Title, language and other metadata">Metadata ▾</button></span>
     <span id="metaHold" hidden><label class="field mf" for="docTitle">Title <input id="docTitle" type="text" placeholder="Document title"></label><label class="field mf" for="docLang">Language <select id="docLang" class="langsel"></select></label></span>
-    <button class="btn" id="optBtn" aria-haspopup="menu" title="Bookmarks, page numbers, form fields, comments and media, export">Doc Settings ▾</button>
+    <button class="btn" id="optBtn" aria-haspopup="menu" title="Bookmarks, page numbers, forms, comments, anchors, characters and tagging preferences">Doc Settings ▾</button>
     <button class="btn" id="undoBtn" title="Undo (Cmd+Z)" disabled>Undo</button>
     <button class="btn" id="redoBtn" title="Redo (Shift+Cmd+Z)" disabled>Redo</button>
     <span class="splitbtn"><button class="btn" id="fileMain" title="Save your work in this browser (Cmd+S). Undo still works after.">Save</button><button class="btn" id="fileBtn" aria-haspopup="menu" title="File: import, export, recent PDFs, revert and close" aria-label="File menu">▾</button></span>
@@ -575,23 +576,21 @@ body.zooming .sheet svg:active{cursor:crosshair}
 
     <aside class="side" aria-label="Tagging">
       <div class="backcheck" id="backCheck" hidden><button type="button" class="linkbtn" id="backCheckBtn">← Back to Check</button><span class="need" style="font-size:11px;margin-left:auto">Click a red ! on the page to select it</span><button type="button" class="linkbtn" id="doneFix" title="Hide the problem markers" style="margin-left:10px">Done</button></div>
-      <div class="sec" id="tsecWrap">
-        <h2 class="tsec-h" id="tsecH" role="button" tabindex="0" aria-expanded="true"><span><span class="car" id="tsecCar">▾</span>Selection</span></h2>
+      <div class="order-head"><div class="sec" style="padding:0;border:0"><h2 class="tsec-h" id="osecH" role="button" tabindex="0" aria-expanded="true"><span><span class="car" id="osecCar">▾</span>Structure and reading order</span><span id="orderCount"></span></h2></div><div class="seg" role="group" aria-label="List view"><button type="button" class="on" data-v="tags" aria-pressed="true">Tags</button><button type="button" data-v="content" aria-pressed="false" title="Objects in the order they are drawn on export">Content order</button></div><div class="walk" role="group" aria-label="Walk reading order"><label class="each" for="skipArt" id="skipArtL" hidden><input type="checkbox" id="skipArt"> Skip artifacts</label></div><div class="ohint" id="ohint"></div></div>
+      <div class="selection-bar" id="selectionBar" role="group" aria-label="Selection">
         <div class="sel-info" id="selInfo">Nothing selected.</div>
-        <div class="target" id="target" hidden><span>Adding into <b id="targetName"></b></span><button class="btn" id="targetClear" title="Add new tags at the top level instead">Top level</button></div>
-        <div class="tbody">
-        <label class="each placerow" for="placeSel" title="Page order: new tags slot in left to right, top to bottom, on the page or in their column. Order made: new tags go to the end of their page's tags.">New tags go <select id="placeSel" class="langsel"><option value="pos">in page order</option><option value="end">in the order you make them</option></select></label>
-        <div class="field ltrow" id="cellRow" hidden><b style="font:600 11px var(--mono)" id="cellTag">TD</b> <label>Col span <input type="number" min="1" max="99" id="cellCs" style="width:46px"></label> <label>Row span <input type="number" min="1" max="999" id="cellRs" style="width:46px"></label> <label id="cellScL">Scope <select id="cellSc" class="langsel"><option value="">None</option><option>Column</option><option>Row</option><option>Both</option></select></label></div>
-        <label class="field ltrow" id="listTypeRow" hidden>List type <select id="listTypeSel" class="langsel"></select> <span class="need" id="listTypeOf"></span></label>
-        <div class="colorrow" id="colorRow" hidden>
-          <span class="cw" id="colorWhat">Text color</span>
-          <input type="color" id="colorPick" aria-label="Pick a color">
-          <input type="text" id="colorHex" hidden placeholder="#000000" aria-label="Color: hex, name or rgb()" title="Hex like #4A5560, a name like navy, or rgb(74, 85, 96)">
-          <button class="btn" id="colorReset" title="Back to the original color">Reset</button>
-          <span class="cinfo" id="colorInfo"></span>
-        </div>
-        <div class="sellinks" id="selActs"></div>
-        </div>
+        <div class="target" id="target" hidden><span>Place near <b id="targetName"></b></span><button type="button" class="btn" id="targetClear" title="Add new tags at the top level instead">Top level</button></div>
+        <button type="button" class="btn row-actions" id="selectionActions" aria-haspopup="menu" aria-expanded="false" hidden>Actions</button>
+        <details class="color-tools" id="colorTools" hidden>
+          <summary class="btn">Color &amp; contrast</summary>
+          <div class="colorrow" id="colorRow">
+            <span class="cw" id="colorWhat">Text color</span>
+            <input type="color" id="colorPick" aria-label="Pick a color">
+            <input type="text" id="colorHex" hidden placeholder="#000000" aria-label="Color: hex, name or rgb()" title="Hex like #4A5560, a name like navy, or rgb(74, 85, 96)">
+            <button class="btn" id="colorReset" title="Back to the original color">Reset</button>
+            <span class="cinfo" id="colorInfo"></span>
+          </div>
+        </details>
       </div>
       <div class="sec esec" id="editSec">
         <h2><span>Edit tools</span></h2>
@@ -602,7 +601,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
         <div class="shapebtns" style="margin-top:6px"><button type="button" class="btn etool" data-tool="rect" data-shape="rect" title="Rectangle" aria-label="Rectangle"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="4" width="12" height="8" rx=".5"/></g></svg></button><button type="button" class="btn etool" data-tool="ellipse" data-shape="ellipse" title="Ellipse" aria-label="Ellipse"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="8" cy="8" rx="6" ry="5"/></g></svg></button><button type="button" class="btn etool" data-tool="tri" data-shape="tri" title="Triangle" aria-label="Triangle"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M8 2.5l6 10.5H2z"/></g></svg></button><button type="button" class="btn etool" data-tool="line" data-shape="line" title="Line" aria-label="Line"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 13.5l11-11"/></g></svg></button><button type="button" class="btn etool" data-tool="pen" title="Polygon: click to add corners. Double-click, click the first corner or press Enter to close it" aria-label="Polygon"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l5.5 4-2 6.5h-7L2.5 6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="2" r="1.3" fill="currentColor"/><circle cx="13.5" cy="6" r="1.3" fill="currentColor"/><circle cx="11.5" cy="12.5" r="1.3" fill="currentColor"/><circle cx="4.5" cy="12.5" r="1.3" fill="currentColor"/><circle cx="2.5" cy="6" r="1.3" fill="currentColor"/></svg></button><button type="button" class="btn etool" data-tool="pencil" title="Pencil: drag to draw a freehand line" aria-label="Pencil"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l.8-3 7.5-7.5 2.2 2.2-7.5 7.5z"/><path d="M10.2 3.6l2.2 2.2M3.8 10l2.2 2.2"/></g></svg></button></div>
         </div>
         <div class="egrp"><div class="eh">Selection</div>
-        <div id="eselBox"></div>
+        <div id="eselBox"></div><div class="sellinks" id="selActs"></div>
         </div>
         <div class="egrp"><div class="eh">Transform</div>
         <div class="ecorner"><span class="need">Corner handles</span><span class="seg ezseg" role="group" aria-label="What the corner handles do"><button type="button" class="on" data-m="resize" aria-pressed="true" title="Corner handles resize. Shift keeps the shape. For text boxes, Shift-drag scales the type."><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2h5M2 2v5M12 12H7M12 12V7M2.5 2.5l9 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg> Resize</button><button type="button" data-m="crop" aria-pressed="false" title="Corner handles crop: they change the frame without scaling, like an InDesign frame. Option-drag a corner does this too."><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 0.5v10h10M0.5 3.5h10v10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg> Crop</button></span><button type="button" class="btn" id="cropReset" hidden style="font-size:11px;padding:2px 8px" title="Show the whole image again">Reset crop</button></div>
@@ -629,13 +628,12 @@ body.zooming .sheet svg:active{cursor:crosshair}
         <div class="need" id="alignHint" style="font-size:11px;margin-top:4px"></div>
         </div>
       </div>
-      <div class="sec csec" id="colSec" hidden>
-        <h2 class="tsec-h" id="csecH" role="button" tabindex="0" aria-expanded="true"><span><span class="car" id="csecCar">▾</span>Columns</span><button type="button" class="gear" id="cpopBtn" aria-pressed="false" title="Pop out the column tools" aria-label="Pop out column tools">⧉</button></h2>
-        <div class="sbody"><button type="button" class="btn" id="colMake" title="Keep the selected tags together in the Tags list (N)">▥ Create column from selection <kbd>N</kbd></button><div class="colbar" id="colbar" hidden></div></div>
-      </div>
-      <div class="order-head"><div class="sec" style="padding:0;border:0"><h2 class="tsec-h" id="osecH" role="button" tabindex="0" aria-expanded="true"><span><span class="car" id="osecCar">▾</span>Structure and reading order</span><span id="orderCount"></span></h2></div><div class="seg" role="group" aria-label="List view"><button type="button" class="on" data-v="tags" aria-pressed="true">Tags</button><button type="button" data-v="content" aria-pressed="false" title="Objects in the order they are drawn on export">Content order</button></div><div class="walk" role="group" aria-label="Walk reading order"><label class="each" for="skipArt" id="skipArtL" hidden><input type="checkbox" id="skipArt"> Skip artifacts</label></div><div class="ohint" id="ohint"></div></div>
       <div class="crumbs lcrumbs" id="lcrumbs" hidden></div>
       <div class="order" id="order"></div>
+      <details class="column-tools" id="colSec" hidden>
+        <summary class="btn">Manage columns</summary>
+        <div class="colbar" id="colbar"></div>
+      </details>
       <div class="foot" id="foot"></div>
       <div class="cpanel" id="opanel" hidden>
         <div class="chead"><h2 id="otitle">Bookmarks</h2><button class="btn" id="oclose">Close</button></div>
@@ -1153,6 +1151,7 @@ function updatePageNo(){
   const sr = $("stage").getBoundingClientRect(); let cur = 0;
   for (const v of S.views){ const r = v.sheet.getBoundingClientRect(); if (r.top <= sr.top + sr.height * 0.4) cur = v.i; }
   if (cur !== S.cur){ S.cur = cur; renderFoot(); }
+  if ($("colSec").dataset.page !== String(cur)) renderColBar();
   $("pageNo").textContent = `${S.cur + 1} / ${S.pages.length}`;
 }
 let alignT; const realign = () => { clearTimeout(alignT); alignT = setTimeout(alignSheets, 120); };
@@ -1293,6 +1292,7 @@ function drawOverlay(pi){
 /* ---------- move tags before / after the selected tag ---------- */
 function openMoveDlg(where){
   const top = pickedTop(); if (top.length !== 1){ toast("Select one tag first. The tags you pick will move next to it."); return; }
+  const returnTo = document.activeElement;
   const anchor = top[0]; const bad = new Set((chainOf(anchor.id) || []).map(n => n.id)); const pick = [];
   const rows = flat(); const snip = n => esc((textOf(allUnits(n)) || "").trim().slice(0, 50));
   const dlg = document.createElement("div"); dlg.className = "mvwrap"; dlg.innerHTML = `<div class="mvdlg" role="dialog" aria-modal="true" aria-labelledby="mvH">
@@ -1313,7 +1313,7 @@ function openMoveDlg(where){
     $("mvPick").querySelectorAll(".x").forEach(x => x.addEventListener("click", () => { pick.splice(+x.dataset.i, 1); drawList(); drawPick(); }));
     $("mvPick").querySelectorAll(".mvchip").forEach(c => { c.addEventListener("dragstart", () => { from = +c.dataset.i; }); c.addEventListener("dragover", e => e.preventDefault());
       c.addEventListener("drop", e => { e.preventDefault(); const to = +c.dataset.i; if (from == null || from === to) return; const [m] = pick.splice(from, 1); pick.splice(to, 0, m); from = null; drawPick(); }); }); };
-  const close = () => { dlg.remove(); document.removeEventListener("keydown", esc_, true); };
+  const close = () => { dlg.remove(); document.removeEventListener("keydown", esc_, true); if (returnTo?.isConnected) returnTo.focus({ preventScroll:true }); };
   const esc_ = e => { if (e.key === "Escape"){ e.stopPropagation(); close(); } };
   document.addEventListener("keydown", esc_, true);
   $("mvQ").addEventListener("input", drawList); $("mvQ").addEventListener("keydown", e => e.stopPropagation());
@@ -1365,12 +1365,16 @@ function groupColumns(){ if (!(S.opts?.columns || []).length) return;
 /* the columns the selection sits in */
 function selCols(){ const us = selIds().map(id => S.units.get(id)).filter(u => u?.bbox); return (S.opts?.columns || []).filter(c => us.some(u => u.page === c.page && inside(c.rect, (u.bbox[0] + u.bbox[2]) / 2, (u.bbox[1] + u.bbox[3]) / 2, 2))); }
 const colName = (c, i) => c.name || `Column ${i + 1}`; /* the name stays with the column; its place in the order is shown separately */
-function renderColBar(){ const bar = $("colbar"); const sb = colSelBox(); const hit = selCols(); $("colSec").hidden = !S.pages.length; $("colMake").disabled = !sb;
-  const pg = hit[0]?.page ?? sb?.page ?? S.cur; const cs = S.pages.length ? pageCols(pg) : [];
-  if (!cs.length){ bar.hidden = false; bar.innerHTML = `<div class="need">Select the content of one column on the page, then Create column. Its tags stay together in the Tags list.</div>`; return; } bar.hidden = false;
+function renderColBar(){
+  const tools = $("colSec"), bar = $("colbar"), pg = S.cur;
+  const cs = S.pages.length ? pageCols(pg) : [];
+  if (tools.dataset.page !== String(pg) || !cs.length) tools.open = false;
+  tools.dataset.page = pg; tools.hidden = !cs.length;
+  if (!cs.length){ bar.replaceChildren(); return; }
+  const hit = selCols();
   bar.innerHTML = `<div class="colhead"><span class="sub">Page ${pg + 1}</span></div>
-    ${cs.length ? `<div class="need">Each column's tags stay together, in this order. Drag a pill to reorder, double-click to rename. In the Tags list, drag a tag out of a column or into another one.</div>
-    <div class="colchips" id="colChips">${cs.map((c, i) => `<span class="colchip${hit.includes(c) ? " on" : ""}" data-id="${c.id}"><span class="grip" aria-hidden="true">⠿</span><b class="cord">${i + 1}</b><span class="cname">${esc(colName(c, i))}</span><button type="button" class="x" data-id="${c.id}" title="Remove this column" aria-label="Remove ${esc(colName(c, i))}">×</button></span>`).join("")}</div>` : ""}`;
+    <div class="need">Drag columns to reorder them. Double-click a name to rename it. Drag tags between columns in the Tags list.</div>
+    <div class="colchips" id="colChips">${cs.map((c, i) => `<span class="colchip${hit.includes(c) ? " on" : ""}" data-id="${c.id}"><span class="grip" aria-hidden="true">⠿</span><b class="cord">${i + 1}</b><span class="cname">${esc(colName(c, i))}</span><button type="button" class="x" data-id="${c.id}" title="Remove this column" aria-label="Remove ${esc(colName(c, i))}">×</button></span>`).join("")}</div>`;
 
   bar.querySelectorAll(".colchip .x").forEach(x => x.addEventListener("click", e => { e.stopPropagation(); removeColumn(x.dataset.id); }));
   bar.querySelectorAll(".colchip").forEach(chip => chip.addEventListener("dblclick", e => { if (e.target.closest(".x")) return; const nm = chip.querySelector(".cname"); if (!nm) return; const c = cs.find(x => x.id === chip.dataset.id); const inp = document.createElement("input"); inp.className = "cedit"; inp.value = colName(c, cs.indexOf(c)); nm.replaceWith(inp); inp.focus(); inp.select();
@@ -1789,8 +1793,8 @@ function pasteClip(dx = 12, dy = -12){ if (!S.clip.length) return; const made = 
     if (u.add){ const a = (S.opts.adds || []).find(z => z.id === id); if (!a) continue; const b = JSON.parse(JSON.stringify(a)); b.id = nid; if (b.kind === "text"){ b.x += dx; b.y += dy; } else b.rect = [b.rect[0] + dx, b.rect[1] + dy, b.rect[2] + dx, b.rect[3] + dy]; (S.opts.adds ||= []).push(b); made.push(nid); continue; }
     const src = u.dup || id; (S.opts.dups ||= []).push({ id:nid, src }); (S.opts.xf ||= {})[nid] = mul(xfOf(id), [1, 0, 0, 1, dx, dy]); if (S.opts.crop?.[id]) S.opts.crop[nid] = S.opts.crop[id].slice(); made.push(nid); }
   after(); S.esel = made; S.sel = new Set(made); S.clip = made; renderAll(); toast(`Pasted ${made.length} item${made.length === 1 ? "" : "s"}. Copies of page content are decorative until you tag them.`); }
-/* while editing, the selection's info, color and actions sit in Edit tools, and the Tag selection panel steps aside */
-function moveSelUI(on){ ["selInfo", "colorRow", "selActs"].forEach(id => { const el = $(id); if (!el) return; let ph = document.querySelector(`[data-ph="${id}"]`);
+/* Show the selection summary and color disclosure in Edit tools while editing. */
+function moveSelUI(on){ ["selInfo", "colorTools"].forEach(id => { const el = $(id); let ph = document.querySelector(`[data-ph="${id}"]`);
     if (!ph){ ph = document.createElement("span"); ph.hidden = true; ph.dataset.ph = id; el.before(ph); } if (on) $("eselBox").appendChild(el); else ph.after(el); }); }
 /* Edit PDF opens a session: Done keeps the changes, Cancel changes puts the file back as it was */
 function cancelEdits(){ if (S.editSnap == null) return setEditMode(false); const st = S.editSnap; setEditMode(false); restore(st); record(); toast("Edits canceled. Undo brings them back."); }
@@ -3245,7 +3249,11 @@ function fixIssue(key, e){
   if (kind === "ff"){ goIssue(key); return; }
   if (kind === "an"){ const [pg] = id.split(":").map(Number); const A = S.pages[pg]?.annots.find(a => a.key === id); if (A) annotPopup(A, e.clientX, e.clientY); return; }
   if (kind === "ut"){ const page = S.units.get(id)?.page; const P = S.pages[page]; const g = P && itemsOf(P.units.filter(u => u.kind === "text" && u.bbox && !nodeOfUnit.has(u.id)).map(u => u.id)).find(x => x.includes(id)); S.sel = new Set(g || [id]); S.rows.clear(); S.focus = null; renderAll(); showPageTagTools(S.views[page], e); return; }
-  if (kind === "cx"){ const g = S.contrast?.find(x => x.units[0] === id); S.sel = new Set(g ? g.units : [id]); S.rows.clear(); renderAll(); toast("Change its color under Text color, or the background's color."); }
+  if (kind === "cx"){
+    const g = S.contrast?.find(x => x.units[0] === id); S.sel = new Set(g ? g.units : [id]); S.rows.clear(); S.focus = null; renderAll();
+    const tools = $("colorTools"); if (tools.hidden) return;
+    tools.open = true; tools.querySelector("summary").focus();
+  }
 }
 /* open Check and point at one problem */
 async function goIssue(key){
@@ -3283,7 +3291,7 @@ function wireObjDet(li, n){
 const LIST_TYPES = [["Bulleted", [["Disc", "• Disc"], ["Circle", "○ Circle"], ["Square", "■ Square"]]], ["Numbered", [["Decimal", "1, 2, 3 (numbers)"], ["UpperRoman", "I, II, III"], ["LowerRoman", "i, ii, iii"], ["UpperAlpha", "A, B, C"], ["LowerAlpha", "a, b, c"]]], ["Other", [["None", "No bullets or numbers"]]]];
 const listTypeName = v => LIST_TYPES.flatMap(g => g[1]).find(x => x[0] === v)?.[1] || "";
 const listTypeOptions = v => `<option value="" ${v ? "" : "selected"}>Not set</option>` + LIST_TYPES.map(([g, opts]) => `<optgroup label="${g}">${opts.map(([k, t]) => `<option value="${k}" ${k === v ? "selected" : ""}>${t}</option>`).join("")}</optgroup>`).join("");
-function renderAll(){ hidePageTagTools(); updTitleShow(); computeStructWarn(); drawOverlays(); renderSel(); renderOrder(); renderFoot(); $("autoTagBtn").disabled = !S.pages.length || !!S.editMode; }
+function renderAll(){ if ($("cmenu").dataset.kind === "actions") closeMenu(); hidePageTagTools(); updTitleShow(); computeStructWarn(); drawOverlays(); renderSel(); renderOrder(); renderFoot(); $("autoTagBtn").disabled = !S.pages.length || !!S.editMode; }
 function renderCrumbs(){
   const box = $("crumbs"); if (S.enter && !findNode(S.enter)) S.enter = null;
   const ch = S.enter ? chainOf(S.enter) : [];
@@ -3295,16 +3303,16 @@ function renderCrumbs(){
     const f = findNode(id); S.enter = f.p ? f.p.id : null; if (S.iso) S.iso = S.enter; S.rows = new Set([id]); S.sel = new Set(allUnits(f.n)); S.focus = id; renderAll();
   }));
 }
-function renderSel(){ { const c = S.pages.length ? cellOfSel() : null; $("cellRow").hidden = !c; if (c){ $("cellTag").textContent = c.tag; $("cellCs").value = c.colspan || 1; $("cellRs").value = c.rowspan || 1; $("cellScL").hidden = c.tag !== "TH"; $("cellSc").value = c.scope || ""; } } { const L = S.pages.length ? listOfSel() : null; $("listTypeRow").hidden = !L; if (L){ $("listTypeSel").innerHTML = listTypeOptions(L.numbering || ""); const d = (chainOf(L.id) || []).filter(n => n.tag === "L").length; $("listTypeOf").textContent = d > 1 ? `for this level ${d} list` : ""; } } renderColBar();
-  renderSelActs(); if (S.editMode) updAlign();
-  
+function renderSel(){
+  renderColBar();
+  if (S.editMode){ renderSelActs(); updAlign(); }
   renderCrumbs(); renderColorRow();
-  const n = selIds().length;
-  indexUnits(); const els = new Set(selIds().map(id => nodeOfUnit.get(id)).filter(Boolean));
-  const sus = selIds().map(id => S.units.get(id)); const shp = sus.filter(u => u.kind === "path" || u.kind === "shade"); const mixedSh = shp.length && shp.length < sus.length;
+  const ids = selIds(), n = ids.length;
+  indexUnits(); const els = new Set(ids.map(id => nodeOfUnit.get(id)).filter(Boolean));
+  const sus = ids.map(id => S.units.get(id)); const shp = sus.filter(u => u.kind === "path" || u.kind === "shade"); const mixedSh = shp.length && shp.length < sus.length;
   $("selInfo").innerHTML = (n ? `<b>${n}</b> item${n > 1 ? "s" : ""} selected` + (els.size ? ` · in ${els.size} tag${els.size > 1 ? "s" : ""}` : " · untagged")
-    : "Nothing selected. Click an item on the page or drag a box.")
-    + (mixedSh ? `<div class="shwarn">⚠ Includes ${shp.length} shape${shp.length > 1 ? "s" : ""}, like lines, borders or backgrounds. <button type="button" class="btn" id="deselShapes">Deselect shapes</button></div>` : "");
+    : S.rows.size ? `<b>${S.rows.size}</b> tag${S.rows.size > 1 ? "s" : ""} selected` : "Nothing selected")
+    + (mixedSh ? ` <span class="shwarn">· ${shp.length} shape${shp.length > 1 ? "s" : ""} <button type="button" class="btn" id="deselShapes">Deselect shapes</button></span>` : "");
   $("deselShapes")?.addEventListener("click", () => { shp.forEach(u => S.sel.delete(u.id)); renderAll(); });
   if (S.trange){ const t = rangeText(S.trange); if (t) $("selInfo").innerHTML = `Text: “${esc(t.length > 60 ? t.slice(0, 57) + "…" : t)}” <span class="need" style="font-size:11px">· Cmd+K to link</span>`; }
   updTagBtns(document);
@@ -3561,7 +3569,6 @@ function divergence0(){
   const keep = new Set(); let e = tailIdx[tails.length - 1] ?? -1; while (e >= 0){ keep.add(e); e = prev[e]; }
   return new Set(seq.filter((_, i) => !keep.has(i)));
 }
-$("placeSel").value = S.placeMode; $("placeSel").addEventListener("change", e => { S.placeMode = e.target.value; try { localStorage.setItem("placeMode", S.placeMode); } catch {} });
 $("skipArt").addEventListener("change", e => { S.skipArt = e.target.checked; renderOrder(); });
 /* walk reading order one item at a time: tags that hold content, or content order rows */
 function walk1(dir){
@@ -3647,7 +3654,14 @@ function addInlineTagTools(row, count, findRow, keepPosition){
   };
   const options = document.createElement("div"); options.className = "more-tag-options";
   fillMoreTagOptions(options, run);
-  tools.append(makeQuickTagBar(count, run), options); updTagBtns(tools);
+  const bar = makeQuickTagBar(count, run);
+  const actions = selectionActions(true);
+  if (actions.length){
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn row-actions"; b.textContent = "Actions";
+    b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", () => openSelectionActions(b, actions)); bar.appendChild(b);
+  }
+  tools.append(bar, options); updTagBtns(tools);
   row.insertBefore(tools, row.querySelector(".det"));
 }
 const findContentRow = ids => $("order").querySelector(`.crow[data-ids="${CSS.escape(ids)}"]`);
@@ -3708,7 +3722,11 @@ function anchoredC(el, fn){ const ids = el.dataset.ids; const y = el.getBounding
 document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { S.view = b.dataset.v;
   document.querySelectorAll(".seg button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); renderOrder(); }));
 function renderOrder(){
-  if (S.view === "content" && S.pages.length) return renderContentOrder();
+  if (S.view === "content" && S.pages.length) renderContentOrder();
+  else renderTagOrder();
+  updateSelectionActions();
+}
+function renderTagOrder(){
   $("skipArtL").hidden = true;
   $("ohint").textContent = "Drag rows to set reading order. Drag right to nest, left to take out. Double-click a group to go inside. ↑ ↓ keys walk the order. Shift+→ nests, Shift+← moves out.";
   const box = $("order"); const all = flat(); $("orderCount").textContent = all.length ? all.length + " tags" : "";
@@ -4648,10 +4666,13 @@ async function fileCheck(given){
 const colorable = () => selIds().map(id => S.units.get(id)).filter(u => (u.kind === "text" || u.kind === "path") && (u.fill || S.fix[u.id]));
 function renderColorRow(){ /* a color you were previewing goes back unless you pressed Change */
   if (S.cprev){ const pv = S.cprev; S.cprev = null; pv.ids.forEach(id => { if (pv.fix[id] == null) delete S.fix[id]; else S.fix[id] = pv.fix[id]; }); changed(); }
-  const us = colorable(); const row = $("colorRow");
+  clearTimeout(lcT); lcN++;
+  const us = colorable(); const tools = $("colorTools");
+  const selection = `${S.fileKey || ""}:${us.map(u => u.id).join(" ")}`;
+  if (tools.dataset.selection !== selection){ tools.open = false; tools.dataset.selection = selection; }
   /* shapes you added get their fill and stroke in Appearance, so the color box steps aside for them */
   const onlyShapes = S.editMode && us.length && us.every(u => u.add && !u.tbox && (S.opts.adds || []).some(a => a.id === u.id && SHAPES.has(a.kind)));
-  row.hidden = !us.length || onlyShapes; if (!us.length || onlyShapes) return;
+  tools.hidden = !us.length || onlyShapes; if (tools.hidden || !tools.open) return;
   const cur = S.fix[us[0].id] || hexOf(us[0].fill); const mixed = us.some(u => (S.fix[u.id] || hexOf(u.fill)) !== cur);
   if (document.activeElement !== $("colorHex")) $("colorHex").value = mixed ? "" : cur;
   $("colorPick").value = cur.toLowerCase();
@@ -4835,6 +4856,7 @@ function renderContrast(){
   });
 }
 $("contrastBtn").addEventListener("click", () => { $("backCheck").hidden = true; document.querySelector(".side").scrollTop = 0; checkContrast(); });
+$("colorTools").addEventListener("toggle", renderColorRow);
 $("colorPick").addEventListener("input", e => setColor(e.target.value, false));
 $("colorPick").addEventListener("change", e => setColor(e.target.value, true));
 $("colorHex").addEventListener("change", e => { const v = parseColor(e.target.value); if (v) setColor(v, true); else toast("Use a hex color like #4A5560, a name like navy, or rgb(74, 85, 96)."); });
@@ -4939,7 +4961,7 @@ function bmDest(b){
   if (b.page != null && S.pages[b.page]) return { page:b.page, x:0, y:S.pages[b.page].vp1.viewBox[3] };
   return null;
 }
-const OPT_TITLES = { bm:"Bookmarks", pn:"Page numbers", ff:"Form fields", an:"Comments and media", ak:"Anchors", ch:"Characters" };
+const OPT_TITLES = { bm:"Bookmarks", pn:"Page numbers", ff:"Form fields", an:"Comments and media", ak:"Anchors", ch:"Characters", tag:"Tagging preferences" };
 function renderOptions(){
   const o = S.opts; const view = S.oview || "bm"; $("otitle").textContent = OPT_TITLES[view];
   if (view === "bm") return renderBookmarks();
@@ -4947,6 +4969,12 @@ function renderOptions(){
   if (view === "an") return renderAnnots();
   if (view === "ak") return renderAnchors();
   if (view === "ch") return renderChars();
+  if (view === "tag"){
+    $("obody").innerHTML = `<div class="osec"><label class="field" for="placeSel">New tags go <select id="placeSel" class="langsel" aria-describedby="placeHint"><option value="pos">In page order</option><option value="end">In the order you make them</option></select></label><p class="need" id="placeHint">Page order follows the layout. In the order you make them, new tags go after the existing tags on that page. This preference applies to PDFs you open in this browser.</p></div>`;
+    const select = $("placeSel"); select.value = S.placeMode;
+    select.addEventListener("change", () => { S.placeMode = select.value; try { localStorage.setItem("placeMode", S.placeMode); } catch {} });
+    return;
+  }
   const preview = S.pages.slice(0, 12).map((_, i) => labelFor(i, o.labels)).join(", ") + (S.pages.length > 12 ? "…" : "");
   $("obody").innerHTML = `<div class="osec">
       <div class="need">Make the viewer's page numbers match the printed ones, like i, ii, iii for the front matter.</div>
@@ -5024,9 +5052,6 @@ function renderFields(){
     row.querySelector("input").addEventListener("change", e => { S.fieldDesc[W.key] = e.target.value.trim(); record(); e.target.classList.toggle("missing", !e.target.value.trim()); });
     row.querySelector(".lb").addEventListener("click", () => scrollToUnit({ page:pi, bbox:W.rect })); });
 }
-const tsec = () => $("tsecH").closest(".sec");
-const setTsec = c => { tsec().classList.toggle("tcoll", c); $("tsecCar").textContent = c ? "▸" : "▾"; $("tsecH").setAttribute("aria-expanded", !c); try { localStorage.setItem("pts:tcoll", c ? "1" : ""); } catch {} };
-$("tsecH").addEventListener("click", () => setTsec(!tsec().classList.contains("tcoll")));
 /* pop a sidebar section out into a panel you can drag anywhere; where it sits is remembered in this browser */
 function makePop(sec, head, btn, key, what, dx = 0){
   const set = (on, pos) => { sec.classList.toggle("floating", on); btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); btn.title = on ? `Put the ${what} back in the sidebar` : `Pop out the ${what} so you can move them next to your work`;
@@ -5040,21 +5065,12 @@ function makePop(sec, head, btn, key, what, dx = 0){
     head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); });
   try { const pp = localStorage.getItem(key); if (pp) set(true, JSON.parse(pp)); } catch {}
 }
-makePop($("colSec"), $("csecH"), $("cpopBtn"), "pts:cpop", "column tools", 380);
-/* Columns section folds open and closed like the others */
-const setCsec = c => { $("colSec").classList.toggle("scoll", c); $("csecCar").textContent = c ? "▸" : "▾"; $("csecH").setAttribute("aria-expanded", !c); try { localStorage.setItem("pts:ccoll", c ? "1" : ""); } catch {} };
-$("csecH").addEventListener("click", e => { const sec = $("colSec"); if (e.target.closest(".gear") || sec.dataset.dragged){ delete sec.dataset.dragged; return; } setCsec(!sec.classList.contains("scoll")); });
-$("csecH").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); setCsec(!$("colSec").classList.contains("scoll")); } });
-try { if (localStorage.getItem("pts:ccoll")) setCsec(true); } catch {}
-$("colMake").addEventListener("click", () => addColumn("after"));
-$("tsecH").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); setTsec(!tsec().classList.contains("tcoll")); } });
-try { if (localStorage.getItem("pts:tcoll")) setTsec(true); } catch {}
-const setOsec = c => { document.querySelector(".side").classList.toggle("ocoll", c); $("osecCar").textContent = c ? "▸" : "▾"; $("osecH").setAttribute("aria-expanded", !c); try { localStorage.setItem("pts:ocoll", c ? "1" : ""); } catch {} };
+const setOsec = c => { document.querySelector(".side").classList.toggle("ocoll", c); $("osecCar").textContent = c ? "▸" : "▾"; $("osecH").setAttribute("aria-expanded", !c); updateSelectionActions(); try { localStorage.setItem("pts:ocoll", c ? "1" : ""); } catch {} };
 const osecC = () => document.querySelector(".side").classList.contains("ocoll");
 $("osecH").addEventListener("click", () => setOsec(!osecC()));
 $("osecH").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); setOsec(!osecC()); } });
 try { if (localStorage.getItem("pts:ocoll")) setOsec(true); } catch {}
-function openOpt(v){ document.querySelector(".side").scrollTop = 0; if (!S.pages.length) return; S.oview = v; $("cpanel").hidden = true; $("opanel").hidden = false; renderOptions(); }
+function openOpt(v){ document.querySelector(".side").scrollTop = 0; if (!S.pages.length) return; S.oview = v; $("cpanel").hidden = true; $("opanel").hidden = false; renderOptions(); if (v === "tag") $("placeSel").focus(); }
 $("optBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("cmenu"); if (!m.hidden && m.dataset.kind === "opt"){ closeMenu(); return; }
   m.dataset.kind = "opt"; m.innerHTML = Object.entries(OPT_TITLES).map(([k, t]) => `<button type="button" class="mi" role="menuitem" data-k="${k}">${t}</button>`).join("");
   m.querySelectorAll(".mi").forEach(b => b.addEventListener("click", () => { closeMenu(); openOpt(b.dataset.k); }));
@@ -5062,8 +5078,7 @@ $("optBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("c
 $("oclose").addEventListener("click", () => { $("opanel").hidden = true; });
 
 /* ---------- right-click menu ---------- */
-/* right-click: the Tag selection panel, right where you are */
-/* the actions for what's selected: the sidebar and the right-click menu show the same list */
+/* Selection actions shared by the sidebar and the right-click menu. */
 const EDIT_ACTS = new Set(["link", "unlink", "unlinkul", "totbox", "outline", "unoutline", "saveimg", "repimg", "weld", "del", "mergebox", "join", "unjoin", "group", "ungroup2", "gaps", "explode"]);
 /* welding, joining, outlines and image swaps belong to Edit PDF; tagging mode keeps to tagging */
 const EDIT_ONLY = new Set(["totbox", "outline", "unoutline", "saveimg", "repimg", "weld", "mergebox", "join", "unjoin", "group", "ungroup2", "gaps", "explode"]);
@@ -5092,7 +5107,7 @@ function selActions(){
   if (colSelBox()) add("cola", "▥ Create column from selection", "Keep these tags together in the Tags list (N)", () => addColumn("after"), { menu:true });
   if (pt.some(isGroup)) add("ungroup", "Ungroup", "Remove the group and keep what's inside", unwrapRows);
   if (S.enter) add("exit", "Go up one level (Esc)", "", () => { exitLevel(); renderAll(); });
-  if (t0){ add("mvb", "⤒ Move tags before…", "Pick tags to move in front of the selected tag", () => openMoveDlg("before")); add("mva", "⤓ Move tags after…", "Pick tags to move right after the selected tag", () => openMoveDlg("after")); }
+  if (t0){ add("mvb", "⤒ Move tags before…", "Pick tags to move before this tag in reading order", () => openMoveDlg("before")); add("mva", "⤓ Move tags after…", "Pick tags to move after this tag in reading order", () => openMoveDlg("after")); }
   { const lis = pt.filter(n => n.tag === "LI"); if (lis.length){ const f = findNode(lis[0].id); const sib = kidsOf(f.p); const prev = sib[sib.indexOf(lis[0]) - 1];
       if (prev?.tag === "LI") add("nest", "→ Make sub-item of the item above", "", () => { lis.forEach(detach); subListOf(prev).kids.push(...lis); S.open.add(prev.id); prune(); after(); toast("Now a sub-item. Set its List type if it differs."); });
       if ((chainOf(lis[0].id) || []).filter(n => n.tag === "L").length > 1) add("unnest", "← Move out a level", "", () => lis.forEach(n => outdent(n))); } }
@@ -5109,6 +5124,47 @@ function selActions(){
 }
 function renderSelActs(){ const box = $("selActs"); if (!box) return; box.replaceChildren();
   for (const a of S.pages.length ? selActions().filter(a => !a.menu) : []){ const b = document.createElement("button"); b.type = "button"; b.className = "dellink" + (a.danger ? "" : " lnk"); b.textContent = a.label; b.title = a.title; if (a.id) b.id = a.id; b.addEventListener("click", e => a.run(e)); box.appendChild(b); } }
+const TAG_ROW_PROPERTY_ACTIONS = new Set(["tcol", "tcell", "tcb", "tca", "tkb", "tka"]);
+function selectionActions(onRow = false){
+  const actions = selActions();
+  return onRow ? actions.filter(a => a.act !== "comb" && !(S.view === "tags" && TAG_ROW_PROPERTY_ACTIONS.has(a.act))) : actions;
+}
+function updateSelectionActions(){
+  const trigger = $("selectionActions");
+  const hasRowActions = !osecC() && $("order").querySelector(".inline-tag-tools .row-actions");
+  trigger.hidden = !S.pages.length || S.editMode || !!hasRowActions || !selectionActions().length;
+}
+let actionsAnchor = null;
+function openSelectionActions(anchor, actions = selectionActions()){
+  if (actionsAnchor === anchor){ closeMenu(); return; }
+  if (!actions.length) return;
+  closeMenu();
+  const m = $("cmenu"); m.dataset.kind = "actions";
+  m.style.width = "220px"; m.replaceChildren(); m.onclick = null;
+  actionsAnchor = anchor; anchor.setAttribute("aria-expanded", "true");
+  for (const a of actions){
+    const b = document.createElement("button"); b.type = "button"; b.className = "mi" + (a.danger ? " dellink" : ""); b.tabIndex = -1;
+    b.textContent = a.label; b.title = a.title;
+    b.addEventListener("click", e => { closeMenu(); anchor.focus({ preventScroll:true }); a.run({ currentTarget:anchor, clientX:e.clientX, clientY:e.clientY }); });
+    m.appendChild(b);
+  }
+  m.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px";
+  const below = r.bottom + 4, above = r.top - m.offsetHeight - 4;
+  m.style.top = Math.max(8, below + m.offsetHeight <= innerHeight - 8 ? below : above) + "px";
+  m.firstElementChild.focus({ preventScroll:true });
+}
+$("selectionActions").addEventListener("click", e => openSelectionActions(e.currentTarget));
+$("cmenu").addEventListener("keydown", e => {
+  if ($("cmenu").dataset.kind !== "actions") return;
+  if (e.key === "Tab"){ const anchor = actionsAnchor; closeMenu(); anchor?.focus({ preventScroll:true }); return; }
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  e.preventDefault(); e.stopPropagation();
+  const items = [...$("cmenu").children], i = items.indexOf(document.activeElement);
+  const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+  items[next].focus();
+});
 function openMenu(x, y){
   const m = $("cmenu"); const hasSel = selIds().length > 0; const rowsN = pickedTop().length; if (!hasSel && !rowsN && !S.enter) return;
   hidePageTagTools();
@@ -5133,19 +5189,22 @@ function openMenu(x, y){
   m.onclick = e => { const b = e.target.closest("button[data-act]"); if (!b) return; const a = acts.find(x => x.act === b.dataset.act); if (!a) return; if (!a.keep) closeMenu(); a.run({ currentTarget:b, clientX:e.clientX, clientY:e.clientY }); };
   (m.querySelector(".tag-btn:not(:disabled)") || each.querySelector("input")).focus({ preventScroll:true });
 }
-function closeMenu(){ const m = $("cmenu"); if (m.dataset.kind === "meta") m.querySelectorAll(".mf").forEach(l => $("metaHold").appendChild(l)); m.hidden = true; m.style.width = ""; m.dataset.kind = ""; }
-document.addEventListener("pointerdown", e => { if (!e.target.closest("#cmenu") && !e.target.closest(".fmenu") && $("cmenu").dataset.kind === "tbox" && !$("cmenu").hidden){ $("tbOk")?.click(); if (!$("cmenu").hidden) closeMenu(); return; } if (!e.target.closest("#cmenu") && !e.target.closest(".fmenu") && !e.target.closest(".cpk") && !e.target.closest("#optBtn") && !e.target.closest("#linkLink") && !e.target.closest("#anchorLink") && !e.target.closest("#metaBtn") && !e.target.closest("#zoomFitMenu") && !e.target.closest("#zoomMode") && !e.target.closest("#alignBtn") && !e.target.closest("#fileBtn") && !e.target.closest("#stackBtn")) closeMenu(); }, true);
+function closeMenu(){ const m = $("cmenu"); if (m.dataset.kind === "meta") m.querySelectorAll(".mf").forEach(l => $("metaHold").appendChild(l)); if (actionsAnchor){ actionsAnchor.setAttribute("aria-expanded", "false"); actionsAnchor = null; } m.hidden = true; m.style.width = ""; m.dataset.kind = ""; }
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#cmenu") && !e.target.closest(".fmenu") && $("cmenu").dataset.kind === "tbox" && !$("cmenu").hidden){ $("tbOk")?.click(); if (!$("cmenu").hidden) closeMenu(); return; } if (actionsAnchor?.contains(e.target)) return; if (!e.target.closest("#cmenu") && !e.target.closest(".fmenu") && !e.target.closest(".cpk") && !e.target.closest("#optBtn") && !e.target.closest("#linkLink") && !e.target.closest("#anchorLink") && !e.target.closest("#metaBtn") && !e.target.closest("#zoomFitMenu") && !e.target.closest("#zoomMode") && !e.target.closest("#alignBtn") && !e.target.closest("#fileBtn") && !e.target.closest("#stackBtn")) closeMenu(); }, true);
 document.addEventListener("pointerdown", e => { if (!e.target.closest("#pageTagTools")) hidePageTagTools(); }, true);
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if (!$("cmenu").hidden){ e.stopImmediatePropagation(); closeMenu(); return; }
+  if (!$("cmenu").hidden){ const anchor = actionsAnchor; e.stopImmediatePropagation(); closeMenu(); anchor?.focus({ preventScroll:true }); return; }
   const pageTools = $("pageTagTools");
   const picker = e.target.closest(".quick-tag-tools") || (!pageTools.hidden ? pageTools : null);
   const expanded = picker?.querySelector('.quick-tag-more[aria-expanded="true"]');
   if (expanded){ e.preventDefault(); e.stopImmediatePropagation(); expanded.click(); expanded.focus({ preventScroll:true }); }
   else if (!pageTools.hidden){ e.stopImmediatePropagation(); hidePageTagTools(pageTools.contains(document.activeElement)); }
 }, true);
-$("stage").addEventListener("scroll", () => { closeMenu(); hidePageTagTools(); }, { passive:true });
+$("stage").addEventListener("scroll", () => {
+  if ($("cmenu").dataset.kind !== "actions") closeMenu();
+  hidePageTagTools();
+}, { passive:true });
 $("pagesBox").addEventListener("contextmenu", e => {
   const sheet = e.target.closest(".sheet"); if (!sheet) return; e.preventDefault();
   const v = S.views[+sheet.dataset.page]; const r = v.svg.getBoundingClientRect();
@@ -5214,7 +5273,7 @@ new MutationObserver(() => { const m = $("cmenu"); if (m.hidden){ m.removeAttrib
   const items = [...m.querySelectorAll("button.mi")]; const other = m.querySelector("input,select,textarea,label,.tag-btn,.lpick");
   if (items.length && !other){ if (m.getAttribute("role") !== "menu") m.setAttribute("role", "menu"); items.forEach(b => b.getAttribute("role") !== "menuitem" && b.setAttribute("role", "menuitem")); m.querySelectorAll("hr").forEach(h => h.setAttribute("role", "separator")); }
   else { if (m.getAttribute("role") !== "dialog") m.setAttribute("role", "dialog"); m.querySelectorAll('[role="menuitem"]').forEach(b => b.removeAttribute("role")); }
-  const lab = ({ align:"Align", file:"File", stack:"Stacking", zmode:"Zoom tool", fit:"Fit", opt:"Doc Settings", tag:"Tag selection" })[m.dataset.kind] || m.querySelector(".mh")?.textContent || m.querySelector(".msel")?.textContent || "Options"; if (m.getAttribute("aria-label") !== lab) m.setAttribute("aria-label", lab);
+  const lab = ({ align:"Align", file:"File", stack:"Stacking", zmode:"Zoom tool", fit:"Fit", opt:"Doc Settings", tag:"Tag selection", actions:"Selection actions" })[m.dataset.kind] || m.querySelector(".mh")?.textContent || m.querySelector(".msel")?.textContent || "Options"; if (m.getAttribute("aria-label") !== lab) m.setAttribute("aria-label", lab);
 }).observe($("cmenu"), { attributes:true, attributeFilter:["hidden"], childList:true, subtree:true });
 async function importFile(file){
   const autoTag = $("autoTagOnImport").checked;
@@ -5260,11 +5319,6 @@ $("docTitle").addEventListener("input", updTitleShow);
 
 $("doneFix").addEventListener("click", () => { $("backCheck").hidden = true; drawOverlays(); });
 $("backCheckBtn").addEventListener("click", () => { $("backCheck").hidden = true; $("cpanel").hidden = false; S.showContrast = true; renderContrast(); drawOverlays(); });
-$("cellCs").addEventListener("change", e => { const c = cellOfSel(); if (c){ c.colspan = Math.max(1, parseInt(e.target.value) || 1); after(); } });
-$("cellRs").addEventListener("change", e => { const c = cellOfSel(); if (c){ c.rowspan = Math.max(1, parseInt(e.target.value) || 1); after(); } });
-$("cellSc").addEventListener("change", e => { const c = cellOfSel(); if (c){ c.scope = e.target.value; after(); } });
-["cellCs", "cellRs"].forEach(id => $(id).addEventListener("keydown", e => e.stopPropagation()));
-$("listTypeSel").addEventListener("change", e => { const L = listOfSel(); if (L){ L.numbering = e.target.value; after(); } });
 
 /* add an anchor where the selection is: it follows the tag if there is one */
 function openAnchorMenu(x, y){
@@ -5370,7 +5424,11 @@ document.addEventListener("keydown", e => {
     const k = e.key.toLowerCase();
     if (k === "z"){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (k === "y"){ e.preventDefault(); redo(); return; }
-    if (k === "k" && (S.trange || selIds().length)){ e.preventDefault(); const r = $("linkLink")?.getBoundingClientRect() || {}; openLinkMenu(r.left || innerWidth / 2, (r.bottom || innerHeight / 3) + 4); return; }
+    if (k === "k" && (S.trange || selIds().length)){
+      e.preventDefault();
+      const anchor = S.editMode ? $("linkLink") : !$("selectionActions").hidden ? $("selectionActions") : $("order").querySelector(".row-actions");
+      const r = anchor?.getBoundingClientRect(); openLinkMenu(r?.left || innerWidth / 2, (r?.bottom || innerHeight / 3) + 4); return;
+    }
     if (k === "s"){ e.preventDefault(); saveWork(); return; }
     if (k === "g" && S.editMode){ e.preventDefault(); e.shiftKey ? ungroupSel() : groupSel(); return; }
     if (S.editMode && k === "a"){ e.preventDefault(); S.esel = S.pages[S.cur].units.filter(u => u.bbox && !isDel(u)).map(u => u.id); S.sel = new Set(S.esel); renderAll(); return; }
