@@ -222,9 +222,9 @@ body.picking .sheet svg{cursor:crosshair}
 .ai-dialog::backdrop{background:rgb(0 0 0 / .45)}
 .ai-dialog h2{margin:0;font-size:18px}
 .ai-dialog p{overflow-wrap:anywhere}
-.ai-dialog label{display:grid;gap:4px}
+.ai-dialog label:not([hidden]){display:grid;gap:4px}
 .ai-dialog input{padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
-.ai-dialog-actions{display:flex;justify-content:flex-end;gap:8px}
+.ai-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .busy{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px}
 .start{position:absolute;inset:0;display:grid;place-items:center;padding:16px}
 .startcard{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:32px 36px;max-width:420px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--fg)}
@@ -662,9 +662,9 @@ body.zooming .sheet svg:active{cursor:crosshair}
   <form id="aiAssistForm">
     <h2 id="aiAssistTitle">AI Assist pilot</h2>
     <p id="aiAssistNotice"></p>
-    <label>Pilot access key <input id="aiAssistKey" type="password" maxlength="128" autocomplete="off" required></label>
+    <label id="aiAssistInviteField">Pilot invite code <input id="aiAssistKey" type="password" maxlength="128" autocomplete="off" required></label>
     <p id="aiAssistStatus" role="status"></p>
-    <div class="ai-dialog-actions"><button class="btn" type="button" id="cancelAiAssist">Cancel</button><button class="btn primary" type="submit" id="runAiAssist">Send page and tag</button></div>
+    <div class="ai-dialog-actions"><button class="btn" type="button" id="changeAiAssistCode" hidden>Change invite code</button><button class="btn" type="button" id="cancelAiAssist">Cancel</button><button class="btn primary" type="submit" id="runAiAssist">Send page and tag</button></div>
   </form>
 </dialog>
 
@@ -5438,8 +5438,22 @@ $("fileInput").addEventListener("change", async e => { const f = e.target.files[
 $("autoTagBtn").addEventListener("click", () => { if ($("busy").hidden) applyAutoTags(); });
 if (aiPilotEndpoint){
   const dialog = $("aiAssistDialog"), status = $("aiAssistStatus"), submit = $("runAiAssist");
+  const inviteInput = $("aiAssistKey"), inviteField = $("aiAssistInviteField"), changeInvite = $("changeAiAssistCode");
   const mock = document.body.hasAttribute("data-ai-mock") && aiPilotEndpoint.origin === location.origin;
-  let pilotPage, request;
+  const inviteStorageKey = `pdf-tag-studio:ai-invite:${aiPilotEndpoint.href}`;
+  let pilotPage, request, savedInvite = "";
+  function useInvite(code){
+    savedInvite = code;
+    inviteField.hidden = inviteInput.disabled = !!code;
+    changeInvite.hidden = !code;
+    inviteInput.value = "";
+    try {
+      if (code) sessionStorage.setItem(inviteStorageKey, code);
+      else sessionStorage.removeItem(inviteStorageKey);
+    } catch {} // The invite still works in memory if session storage is unavailable.
+  }
+  try { useInvite(sessionStorage.getItem(inviteStorageKey) || ""); } catch {}
+  changeInvite.addEventListener("click", () => { useInvite(""); status.textContent = ""; inviteInput.focus(); });
   $("aiAssistBtn").hidden = false;
   if (mock) $("aiAssistTitle").textContent = "AI Assist mock pilot";
   $("importPrivacy").textContent = "Your PDF stays in this browser. Optional AI Assist can send a page image and text for analysis.";
@@ -5455,12 +5469,14 @@ if (aiPilotEndpoint){
   $("aiAssistForm").addEventListener("submit", async e => {
     e.preventDefault();
     if (request) return;
+    const code = savedInvite || inviteInput.value.trim();
+    if (!code){ status.textContent = "Enter your pilot invite code."; inviteInput.focus(); return; }
     const controller = request = new AbortController();
     const pdf = S.pdf, revision = S.chg, pg = pilotPage;
     let rendering;
     const cancelRender = () => rendering?.cancel();
     controller.signal.addEventListener("abort", cancelRender, { once:true });
-    submit.disabled = true;
+    submit.disabled = changeInvite.disabled = true;
     try {
       const candidates = aiPageCandidates(pg);
       if (!candidates.length) throw new Error("This page has no text blocks eligible for AI Assist.");
@@ -5479,10 +5495,15 @@ if (aiPilotEndpoint){
       const blocks = candidates.map(({ id, current, text, box, node }) => ({ id, current, text, box, existing:!!node }));
       status.textContent = "Analyzing the selected page…";
       const res = await fetch(aiPilotEndpoint, { method:"POST", redirect:"error", referrerPolicy:"no-referrer",
-        headers:{ "Content-Type":"application/json", Authorization:`Bearer ${$("aiAssistKey").value.trim()}` },
+        headers:{ "Content-Type":"application/json", Authorization:`Bearer ${code}` },
         body:JSON.stringify({ planVersion:2, image, blocks, context }), signal:AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) });
+      if (controller.signal.aborted) return;
+      if (res.status === 401){
+        useInvite(""); inviteInput.focus();
+        throw new Error("That pilot invite code is invalid or has been revoked.");
+      }
+      if (res.ok || res.headers.get("X-Pilot-Invite-Status") === "accepted") useInvite(code);
       if (res.status === 429) throw new Error("The daily AI Assist limit has been reached. Regular Auto-tag is available.");
-      if (res.status === 401) throw new Error("That pilot access key is invalid.");
       if (!res.ok) throw new Error("AI Assist could not analyze this page. Regular Auto-tag is available.");
       const result = await res.json();
       if (controller.signal.aborted) return;
@@ -5495,7 +5516,7 @@ if (aiPilotEndpoint){
         : error.message;
     } finally {
       controller.signal.removeEventListener("abort", cancelRender);
-      request = null; submit.disabled = false;
+      request = null; submit.disabled = changeInvite.disabled = false;
     }
   });
 }

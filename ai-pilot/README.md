@@ -8,8 +8,8 @@ Run `node ai-pilot/mock.mjs` from the repository root. Open the address it print
 
 ## Set up a hosted test
 
-Use a Cloudflare Workers Free account. Set `ALLOWED_ORIGINS` in `wrangler.jsonc` to the exact HTTPS origin of the pilot frontend. Generate a separate random access key for each tester and set `PILOT_KEYS` as a Worker secret containing a JSON array of those keys.
+Use a Cloudflare Workers Free account. Set `ALLOWED_ORIGINS` in `wrangler.jsonc` to the exact HTTPS origin of the pilot frontend. Generate a separate random invite code for each tester. Store them in the `PILOT_KEYS` Worker secret as a JSON object with tester labels as property names and codes as values. To revoke an invite, remove its entry and update the secret. Existing JSON arrays of codes also work.
 
-From the `ai-pilot` directory, `npx wrangler secret put PILOT_KEYS` sets the secret and `npx wrangler deploy` deploys the Worker. Load the app with `?ai-pilot=<URL-encoded HTTPS Worker URL ending in /assist>`. The toolbar shows AI Assist only when that endpoint is configured. The confirmation dialog shows the destination before sending.
+From the `ai-pilot` directory, `npx wrangler secret put PILOT_KEYS` sets the secret and `npx wrangler deploy` deploys the Worker. Load the app with `?ai-pilot=<URL-encoded HTTPS Worker URL ending in /assist>`. The toolbar shows AI Assist only when that endpoint is configured. The app remembers a verified invite code for the current tab, including reloads. Each page still requires confirmation before sending. Use **Change invite code** in the confirmation dialog to clear the saved code.
 
 By default, the Worker reserves requests atomically and allows 30 shared requests and 5 per tester per UTC day. For a private deployment on a verified Workers Free account, set `PILOT_QUOTA_MODE` to `provider` to use Cloudflare's 10,000-Neuron daily allowance as the usage limit. The pilot still requires an access key and an allowed origin.
