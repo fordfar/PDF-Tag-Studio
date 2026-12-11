@@ -218,6 +218,13 @@ body.picking .sheet svg{cursor:crosshair}
 
 .drop{position:fixed;inset:0;background:color-mix(in srgb,var(--accent) 14%,transparent);border:3px dashed var(--accent);display:grid;place-items:center;font-size:20px;font-weight:600;color:var(--accent);z-index:30;pointer-events:none}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;z-index:40;max-width:calc(100vw - 32px)}
+.ai-dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg);padding:18px}
+.ai-dialog::backdrop{background:rgb(0 0 0 / .45)}
+.ai-dialog h2{margin:0;font-size:18px}
+.ai-dialog p{overflow-wrap:anywhere}
+.ai-dialog label{display:grid;gap:4px}
+.ai-dialog input{padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.ai-dialog-actions{display:flex;justify-content:flex-end;gap:8px}
 .busy{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px}
 .start{position:absolute;inset:0;display:grid;place-items:center;padding:16px}
 .startcard{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:32px 36px;max-width:420px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--fg)}
@@ -516,7 +523,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
   <header class="bar">
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 1.4H11.8L16.6 6.2V17.4A1.4 1.4 0 0 1 15.2 18.8H4.8A1.4 1.4 0 0 1 3.4 17.4V6.2Z"/><circle cx="10" cy="5.2" r="1.2"/><path d="M10.9 4.3C12.6 2 15.5 .2 18.6 .4"/><path d="M6.6 9.6h6.8M6.6 12.6h6.8M6.6 15.6h5.1"/></g></svg>
-      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.6.3</span>
+      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.7.0</span>
     </div>
     <span class="file" id="fileName" role="button" tabindex="0" title="Click to rename">No file</span>
     <div class="spacer"></div>
@@ -556,6 +563,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
         <span class="sep" id="stackSep" hidden></span>
         <button class="btn" id="contrastBtn" title="Check fonts, characters and contrast">Check</button>
         <button class="btn" id="autoTagBtn" type="button" disabled>Auto-tag</button>
+        <button class="btn" id="aiAssistBtn" type="button" hidden disabled>AI Assist…</button>
         <span class="crumbs" id="crumbs"></span>
       </div>
       <div class="stage" id="stage">
@@ -567,7 +575,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
           <p>Drop a PDF anywhere in this window, or choose one.</p>
           <button type="button" class="btn primary" id="chooseBtn">Choose PDF</button>
           <label><input type="checkbox" id="autoTagOnImport" autocomplete="off"> Auto-tag on import</label>
-          <p class="need">Your file stays in this browser. Nothing is uploaded.</p>
+          <p class="need" id="importPrivacy">Your file stays in this browser. Nothing is uploaded.</p>
           <div id="startRecent" hidden></div>
         </div></div>
       </div>
@@ -650,6 +658,15 @@ body.zooming .sheet svg:active{cursor:crosshair}
 <div class="drop" id="drop" hidden>Drop PDF to import</div>
 <div class="toast" id="toast" hidden role="status"></div>
 <div class="cmenu" id="cmenu" hidden></div>
+<dialog class="ai-dialog" id="aiAssistDialog" aria-labelledby="aiAssistTitle">
+  <form id="aiAssistForm">
+    <h2 id="aiAssistTitle">AI Assist pilot</h2>
+    <p id="aiAssistNotice"></p>
+    <label>Pilot access key <input id="aiAssistKey" type="password" maxlength="128" autocomplete="off" required></label>
+    <p id="aiAssistStatus" role="status"></p>
+    <div class="ai-dialog-actions"><button class="btn" type="button" id="cancelAiAssist">Cancel</button><button class="btn primary" type="submit" id="runAiAssist">Send page and tag</button></div>
+  </form>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script type="module">
@@ -670,6 +687,13 @@ const getDoc = async o => { await workerReady; return pdfjsLib.getDocument({ ver
 const L = window.PDFLib;
 const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFRawStream, PDFString, PDFHexString, StandardFonts, rgb } = L;
 const $ = id => document.getElementById(id);
+const aiPilotEndpoint = (() => {
+  try {
+    const url = new URL(new URLSearchParams(location.search).get("ai-pilot"));
+    if (url.username || url.password || url.pathname !== "/assist") return null;
+    return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)) ? url : null;
+  } catch { return null; }
+})();
 
 /* ---------- tags ---------- */
 const TAG_BTNS = [
@@ -2830,23 +2854,32 @@ function applyAutoTags(){
     toast("No new tags or heading changes found.");
     return false;
   }
-  const added = blocks.map(item => {
-    const node = mkNode(item.tag, item.ids.slice());
-    if (item.ids.length > 1) node.unitOrder = item.ids.slice();
-    return node;
-  });
+  const added = blocks.map(item => autoTagNode(item.tag, item.ids));
   for (const { node, tag } of promotions) node.tag = tag;
+  S.tree = mergeAutoTagNodes(added);
+  finishAutoTagChange([...promotions.map(({ node }) => node), ...added]);
+  const summary = [];
+  if (added.length) summary.push(`Added ${added.length} ${added.length === 1 ? "tag" : "tags"}.`);
+  if (promotions.length) summary.push(`Changed ${promotions.length} ${promotions.length === 1 ? "paragraph to a heading" : "paragraphs to headings"}.`);
+  toast(summary.join(" ") + " Undo restores the previous tags.", 5000);
+  return true;
+}
 
-  // Insert new nodes by position and retain the relative order of existing nodes.
+function autoTagNode(tag, ids){
+  const node = mkNode(tag, ids.slice());
+  if (ids.length > 1) node.unitOrder = ids.slice();
+  return node;
+}
+function mergeAutoTagNodes(added){
   const existing = S.tree, merged = [];
   let i = 0;
   for (const node of added){
     while (i < existing.length && cmpNodes(existing[i], node) <= 0) merged.push(existing[i++]);
     merged.push(node);
   }
-  S.tree = merged.concat(existing.slice(i));
-
-  const changedTags = [...promotions.map(({ node }) => node), ...added];
+  return merged.concat(existing.slice(i));
+}
+function finishAutoTagChange(changedTags){
   const selected = changedTags.find(n => n.tag === "H1") || changedTags[0];
   const parents = (chainOf(selected.id) || []).slice(0, -1);
   parents.forEach(n => S.open.add(n.id));
@@ -2864,11 +2897,63 @@ function applyAutoTags(){
   scrollRow(selected.id);
   const unit = S.units.get([...S.sel][0]);
   if (unit) scrollToUnit(unit);
-  const summary = [];
-  if (added.length) summary.push(`Added ${added.length} ${added.length === 1 ? "tag" : "tags"}.`);
-  if (promotions.length) summary.push(`Changed ${promotions.length} ${promotions.length === 1 ? "paragraph to a heading" : "paragraphs to headings"}.`);
-  toast(summary.join(" ") + " Undo restores the previous tags.", 5000);
-  return true;
+}
+
+/* ---------- optional AI Assist pilot ---------- */
+const AI_ROLE = /^(?:P|H[1-6])$/;
+function aiPageCandidates(pg){
+  const page = S.pages[pg];
+  const candidates = autoTagPlan().blocks.filter(block => block.page === pg).map(block => ({ ids:block.ids, current:block.tag }));
+  for (const n of S.tree){
+    if (AI_ROLE.test(n.tag) && !n.obj && !n.kids.length && n.units.length && n.units.every(id => {
+      const u = S.units.get(id);
+      return u?.page === pg && u.kind === "text" && u.bbox && !isDel(u);
+    })) candidates.push({ node:n, ids:n.units, current:n.tag });
+  }
+  return candidates.map(candidate => {
+    const coords = candidate.ids.map(id => S.units.get(id).bbox).reduce(union, null);
+    const [x, y, w, h] = vrect(coords, page.vp1);
+    const at = (p, max) => Math.max(0, Math.min(1000, Math.round(1000 * p / max)));
+    return { ...candidate, text:textOf(candidate.ids).slice(0, 320), box:[at(x, page.w), at(y, page.h), at(x+w, page.w), at(y+h, page.h)] };
+  }).filter(candidate => candidate.text.trim()).sort((a,b) => a.box[1] - b.box[1] || a.box[0] - b.box[0])
+    .map((candidate, i) => ({ ...candidate, id:`b${i+1}` }));
+}
+
+function applyAiPlan(candidates, tags){
+  const byId = new Map(candidates.map(c => [c.id, c]));
+  if (!Array.isArray(tags) || tags.length !== candidates.length) throw new Error("AI Assist returned an incomplete tag plan.");
+  const entries = tags.map(entry => {
+    if (!Array.isArray(entry) || entry.length !== 2) throw new Error("AI Assist returned an invalid tag plan.");
+    const [id, tag] = entry, candidate = byId.get(id);
+    if (!candidate || typeof tag !== "string" || !AI_ROLE.test(tag)) throw new Error("AI Assist returned an invalid tag plan.");
+    byId.delete(id);
+    return { ...candidate, tag };
+  });
+  const added = [], changed = [], ranks = new Map();
+  const entryById = new Map(entries.map((e, i) => [e.id, { ...e, order:i }]));
+  // Merge newly tagged text by position before applying suggestions between protected rows.
+  for (const c of candidates){
+    const e = entryById.get(c.id);
+    const node = e.node || autoTagNode(e.tag, e.ids);
+    ranks.set(node, e.order);
+    if (!e.node) added.push(node);
+    else if (node.tag !== e.tag){ node.tag = e.tag; changed.push(node); }
+  }
+  const merged = mergeAutoTagNodes(added.slice().sort(cmpNodes));
+  const ordered = [];
+  let pending = [];
+  const flush = () => { ordered.push(...pending.sort((a,b) => ranks.get(a) - ranks.get(b))); pending = []; };
+  for (const node of merged){
+    if (ranks.has(node)) pending.push(node);
+    else { flush(); ordered.push(node); }
+  }
+  flush();
+  const moved = ordered.filter((node, i) => ranks.has(node) && node !== merged[i]);
+  if (!added.length && !changed.length && !moved.length){ toast("AI Assist found no tag or reading-order changes.", 5000); return; }
+  S.tree = ordered;
+  finishAutoTagChange([...changed, ...added, ...moved]);
+  const summary = [added.length && `added ${added.length}`, changed.length && `retagged ${changed.length}`, moved.length && `reordered ${moved.length}`].filter(Boolean).join(", ");
+  toast(`AI Assist ${summary}. Undo restores the previous tags.`, 6000);
 }
 
 const LBL_RE = /^\s*([•●○◦▪■□►▸‣⁃–—\-*·✓✔❖➢]|\(?\d{1,3}[.)]|\(?[a-zA-Z][.)]|\(?[ivxlcIVXLC]{1,5}[.)])\s*$/;
@@ -3333,7 +3418,8 @@ function wireObjDet(li, n){
 const LIST_TYPES = [["Bulleted", [["Disc", "• Disc"], ["Circle", "○ Circle"], ["Square", "■ Square"]]], ["Numbered", [["Decimal", "1, 2, 3 (numbers)"], ["UpperRoman", "I, II, III"], ["LowerRoman", "i, ii, iii"], ["UpperAlpha", "A, B, C"], ["LowerAlpha", "a, b, c"]]], ["Other", [["None", "No bullets or numbers"]]]];
 const listTypeName = v => LIST_TYPES.flatMap(g => g[1]).find(x => x[0] === v)?.[1] || "";
 const listTypeOptions = v => `<option value="" ${v ? "" : "selected"}>Not set</option>` + LIST_TYPES.map(([g, opts]) => `<optgroup label="${g}">${opts.map(([k, t]) => `<option value="${k}" ${k === v ? "selected" : ""}>${t}</option>`).join("")}</optgroup>`).join("");
-function renderAll(){ if ($("cmenu").dataset.kind === "actions") closeMenu(); hidePageTagTools(); updTitleShow(); computeStructWarn(); drawOverlays(); renderSel(); renderOrder(); renderFoot(); $("autoTagBtn").disabled = !S.pages.length || !!S.editMode; }
+function renderAll(){ if ($("cmenu").dataset.kind === "actions") closeMenu(); hidePageTagTools(); updTitleShow(); computeStructWarn(); drawOverlays(); renderSel(); renderOrder(); renderFoot();
+  $("autoTagBtn").disabled = $("aiAssistBtn").disabled = !S.pages.length || !!S.editMode; }
 function renderCrumbs(){
   const box = $("crumbs"); if (S.enter && !findNode(S.enter)) S.enter = null;
   const ch = S.enter ? chainOf(S.enter) : [];
@@ -5338,6 +5424,68 @@ async function importFile(file){
 }
 $("fileInput").addEventListener("change", async e => { const f = e.target.files[0]; if (f) await importFile(f); e.target.value = ""; });
 $("autoTagBtn").addEventListener("click", () => { if ($("busy").hidden) applyAutoTags(); });
+if (aiPilotEndpoint){
+  const dialog = $("aiAssistDialog"), status = $("aiAssistStatus"), submit = $("runAiAssist");
+  const mock = document.body.hasAttribute("data-ai-mock") && aiPilotEndpoint.origin === location.origin;
+  let pilotPage, request;
+  $("aiAssistBtn").hidden = false;
+  if (mock) $("aiAssistTitle").textContent = "AI Assist mock pilot";
+  $("importPrivacy").textContent = "Your PDF stays in this browser. Optional AI Assist can send a page image and text for analysis.";
+  $("aiAssistBtn").addEventListener("click", () => {
+    if (!$("busy").hidden || dialog.open) return;
+    pilotPage = S.cur;
+    const disclosure = mock ? "This preview uses simulated responses and a two-request quota. " : "";
+    $("aiAssistNotice").textContent = disclosure + `Send an image and extracted text from page ${pilotPage + 1} to ${aiPilotEndpoint.origin}. AI Assist can change text tags and their order. You can undo the changes in one step.`;
+    status.textContent = ""; dialog.showModal();
+  });
+  $("cancelAiAssist").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => { if (!dialog.open) request?.abort(); });
+  $("aiAssistForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (request) return;
+    const controller = request = new AbortController();
+    const pdf = S.pdf, revision = S.chg, pg = pilotPage;
+    let rendering;
+    const cancelRender = () => rendering?.cancel();
+    controller.signal.addEventListener("abort", cancelRender, { once:true });
+    submit.disabled = true;
+    try {
+      const candidates = aiPageCandidates(pg);
+      if (!candidates.length) throw new Error("This page has no text blocks eligible for AI Assist.");
+      if (candidates.length > 96) throw new Error("This page exceeds the pilot limit of 96 text blocks.");
+      status.textContent = "Preparing the page image…";
+      if (hasFixes()) await ensurePreview();
+      const page = await (S.previewPdf && hasFixes() ? S.previewPdf : pdf).getPage(pg + 1);
+      if (controller.signal.aborted) return;
+      const original = page.getViewport({ scale:1 });
+      const vp = page.getViewport({ scale:1280 / Math.max(original.width, original.height) });
+      const canvas = document.createElement("canvas"); canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
+      rendering = page.render({ canvasContext:canvas.getContext("2d"), viewport:vp });
+      await rendering.promise;
+      const image = canvas.toDataURL("image/jpeg", 0.78);
+      const blocks = candidates.map(({ id, current, text, box }) => ({ id, current, text, box }));
+      status.textContent = "Analyzing the selected page…";
+      const res = await fetch(aiPilotEndpoint, { method:"POST", redirect:"error", referrerPolicy:"no-referrer",
+        headers:{ "Content-Type":"application/json", Authorization:`Bearer ${$("aiAssistKey").value.trim()}` },
+        body:JSON.stringify({ image, blocks }), signal:AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) });
+      if (res.status === 429) throw new Error("The daily AI Assist limit has been reached. Regular Auto-tag is available.");
+      if (res.status === 401) throw new Error("That pilot access key is invalid.");
+      if (!res.ok) throw new Error("AI Assist could not analyze this page. Regular Auto-tag is available.");
+      const result = await res.json();
+      if (controller.signal.aborted) return;
+      if (S.pdf !== pdf || S.chg !== revision) throw new Error("The document changed during analysis. Try the current page again.");
+      applyAiPlan(candidates, result.tags);
+      dialog.close();
+    } catch (error){
+      if (!controller.signal.aborted) status.textContent = error.name === "TimeoutError" || error instanceof TypeError
+        ? "The AI Assist service is unavailable. Regular Auto-tag is available."
+        : error.message;
+    } finally {
+      controller.signal.removeEventListener("abort", cancelRender);
+      request = null; submit.disabled = false;
+    }
+  });
+}
 $("saveBtn").addEventListener("click", exportPDF);
 $("prevBtn").addEventListener("click", () => showPage(S.cur - 1, true));
 $("nextBtn").addEventListener("click", () => showPage(S.cur + 1, true));
