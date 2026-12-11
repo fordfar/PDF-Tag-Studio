@@ -118,15 +118,17 @@ export default {
     catch (error){ return reply(error instanceof RangeError ? 413 : 400, { error:"The page payload could not be read." }); }
     if (!validPage(page)) return reply(400, { error:"The page or candidate text is outside the pilot limits." });
 
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-    const tester = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
-    let reserved;
-    try {
-      const budget = env.QUOTA.get(env.QUOTA.idFromName("daily"));
-      reserved = await budget.fetch("https://quota/reserve", { method:"POST", body:JSON.stringify({ tester }) });
-    } catch { return reply(503, { error:"The pilot quota could not be checked." }); }
-    if (reserved.status === 429) return reply(429, { error:"The daily AI Assist limit has been reached." });
-    if (!reserved.ok) return reply(503, { error:"The pilot quota could not be checked." });
+    if (env.PILOT_QUOTA_MODE !== "provider"){
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+      const tester = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+      let reserved;
+      try {
+        const budget = env.QUOTA.get(env.QUOTA.idFromName("daily"));
+        reserved = await budget.fetch("https://quota/reserve", { method:"POST", body:JSON.stringify({ tester }) });
+      } catch { return reply(503, { error:"The pilot quota could not be checked." }); }
+      if (reserved.status === 429) return reply(429, { error:"The daily AI Assist limit has been reached." });
+      if (!reserved.ok) return reply(503, { error:"The pilot quota could not be checked." });
+    }
 
     try {
       const grouped = page.planVersion === 2;

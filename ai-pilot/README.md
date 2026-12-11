@@ -12,4 +12,4 @@ Use a Cloudflare Workers Free account. Set `ALLOWED_ORIGINS` in `wrangler.jsonc`
 
 From the `ai-pilot` directory, `npx wrangler secret put PILOT_KEYS` sets the secret and `npx wrangler deploy` deploys the Worker. Load the app with `?ai-pilot=<URL-encoded HTTPS Worker URL ending in /assist>`. The toolbar shows AI Assist only when that endpoint is configured. The confirmation dialog shows the destination before sending.
 
-The Worker reserves requests atomically and counts them against both the shared and per-key daily limits. Defaults are 30 shared and 5 per tester per UTC day. These are request caps. Cloudflare meters the underlying model separately. Use the Free plan's own cap for a hosted trial without paid overages.
+By default, the Worker reserves requests atomically and allows 30 shared requests and 5 per tester per UTC day. For a private deployment on a verified Workers Free account, set `PILOT_QUOTA_MODE` to `provider` to use Cloudflare's 10,000-Neuron daily allowance as the usage limit. The pilot still requires an access key and an allowed origin.
