@@ -273,8 +273,6 @@ body.zooming .ov-drag{fill:rgb(36 87 214 / .06);stroke:rgb(36 87 214 / .45);stro
 .each .chip{margin-left:auto}
 .ddot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:6px;vertical-align:1px}
 .gear{border:0;background:none;color:var(--muted);font-size:13px;line-height:1;padding:2px 4px;border-radius:5px;cursor:pointer}.gear:hover,.gear.on{color:var(--fg);background:color-mix(in srgb,var(--muted) 14%,transparent)}
-.sec.floating{position:fixed;z-index:60;width:360px;max-height:85vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / .18);padding:10px 14px}
-.sec.floating .tsec-h{cursor:move}
 body.editing #selectionBar,body.editing #colSec{display:none!important}
 .esec{display:none}body.editing .esec{display:block}
 #stackBtn,#stackSep{display:none!important}
@@ -481,15 +479,15 @@ body.zooming .sheet svg:active{cursor:crosshair}
 .wsel{font-size:12px;max-width:220px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg)}
 .ov-col rect{fill:color-mix(in srgb,var(--accent) 10%,transparent);stroke:var(--accent);stroke-width:2.5}.ov-col text{font:700 30px var(--sans,sans-serif);fill:var(--accent)}
 
-.colbar{padding:8px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}.colchips{display:flex;flex-wrap:wrap;gap:6px}
+.column-tools{padding:4px 16px 10px}
+.column-tools summary{display:inline-flex;width:max-content;cursor:pointer;font-size:12px;padding:3px 8px}
+.column-tools summary::before{content:"▸";font-size:11px}
+.column-tools[open] summary::before{content:"▾"}
+.colbar{padding-top:8px;display:flex;flex-direction:column;gap:6px}.colchips{display:flex;flex-wrap:wrap;gap:6px}
 .colchip{display:inline-flex;align-items:center;gap:5px;padding:3px 4px 3px 6px;border:1px solid var(--line);border-radius:14px;background:var(--panel);cursor:grab;font-size:12px;user-select:none;touch-action:none}.colchip .grip{color:var(--muted);font-size:11px}.colchip.dragging{cursor:grabbing;border-color:var(--accent);box-shadow:0 2px 8px rgb(0 0 0 / .18);background:var(--panel)}
 .colhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.colhead .sub{margin:0}.colhead .btn{font-size:12px;padding:3px 8px}.cedit{font-size:12px;width:110px;padding:1px 4px;border:1px solid var(--accent);border-radius:4px}.colchip b{color:var(--accent)}
 .colchip .x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 4px}.colact{display:flex;gap:6px}
-#colTool.on{background:color-mix(in srgb,var(--accent) 15%,var(--panel));border-color:var(--accent)}
-#colTool{align-self:flex-start;width:auto;padding:3px 10px;font-size:12px}
 .colbar .need{font-size:12px;line-height:1.4}
-.csec .colbar{padding:8px 0 0;border:0}.csec.scoll .sbody{display:none}
-#colMake{width:100%;font-size:12px;display:flex;justify-content:center;gap:6px}#colMake kbd{font:600 9px var(--mono);opacity:.6}
 .cknote{font-size:12px;line-height:1.45;color:var(--muted);background:color-mix(in srgb,var(--accent) 6%,var(--panel));border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:8px}
 .beta{font:600 10px var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
 .mvwrap{position:fixed;inset:0;background:rgb(0 0 0 / .35);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -518,7 +516,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
   <header class="bar">
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 1.4H11.8L16.6 6.2V17.4A1.4 1.4 0 0 1 15.2 18.8H4.8A1.4 1.4 0 0 1 3.4 17.4V6.2Z"/><circle cx="10" cy="5.2" r="1.2"/><path d="M10.9 4.3C12.6 2 15.5 .2 18.6 .4"/><path d="M6.6 9.6h6.8M6.6 12.6h6.8M6.6 15.6h5.1"/></g></svg>
-      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.6.1</span>
+      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.6.2</span>
     </div>
     <span class="file" id="fileName" role="button" tabindex="0" title="Click to rename">No file</span>
     <div class="spacer"></div>
@@ -632,10 +630,10 @@ body.zooming .sheet svg:active{cursor:crosshair}
       </div>
       <div class="crumbs lcrumbs" id="lcrumbs" hidden></div>
       <div class="order" id="order"></div>
-      <div class="sec csec" id="colSec" hidden>
-        <h2 class="tsec-h" id="csecH" role="button" tabindex="0" aria-expanded="true"><span><span class="car" id="csecCar">▾</span>Columns</span><button type="button" class="gear" id="cpopBtn" aria-pressed="false" title="Pop out the column tools" aria-label="Pop out column tools">⧉</button></h2>
-        <div class="sbody"><button type="button" class="btn" id="colMake" title="Keep the selected tags together in the Tags list (N)">▥ Create column from selection <kbd>N</kbd></button><div class="colbar" id="colbar" hidden></div></div>
-      </div>
+      <details class="column-tools" id="colSec" hidden>
+        <summary class="btn">Manage columns</summary>
+        <div class="colbar" id="colbar"></div>
+      </details>
       <div class="foot" id="foot"></div>
       <div class="cpanel" id="opanel" hidden>
         <div class="chead"><h2 id="otitle">Bookmarks</h2><button class="btn" id="oclose">Close</button></div>
@@ -1153,6 +1151,7 @@ function updatePageNo(){
   const sr = $("stage").getBoundingClientRect(); let cur = 0;
   for (const v of S.views){ const r = v.sheet.getBoundingClientRect(); if (r.top <= sr.top + sr.height * 0.4) cur = v.i; }
   if (cur !== S.cur){ S.cur = cur; renderFoot(); }
+  if ($("colSec").dataset.page !== String(cur)) renderColBar();
   $("pageNo").textContent = `${S.cur + 1} / ${S.pages.length}`;
 }
 let alignT; const realign = () => { clearTimeout(alignT); alignT = setTimeout(alignSheets, 120); };
@@ -1366,12 +1365,16 @@ function groupColumns(){ if (!(S.opts?.columns || []).length) return;
 /* the columns the selection sits in */
 function selCols(){ const us = selIds().map(id => S.units.get(id)).filter(u => u?.bbox); return (S.opts?.columns || []).filter(c => us.some(u => u.page === c.page && inside(c.rect, (u.bbox[0] + u.bbox[2]) / 2, (u.bbox[1] + u.bbox[3]) / 2, 2))); }
 const colName = (c, i) => c.name || `Column ${i + 1}`; /* the name stays with the column; its place in the order is shown separately */
-function renderColBar(){ const bar = $("colbar"); const sb = colSelBox(); const hit = selCols(); $("colSec").hidden = !S.pages.length; $("colMake").disabled = !sb;
-  const pg = hit[0]?.page ?? sb?.page ?? S.cur; const cs = S.pages.length ? pageCols(pg) : [];
-  if (!cs.length){ bar.hidden = false; bar.innerHTML = `<div class="need">Select the content of one column on the page, then Create column. Its tags stay together in the Tags list.</div>`; return; } bar.hidden = false;
+function renderColBar(){
+  const tools = $("colSec"), bar = $("colbar"), pg = S.cur;
+  const cs = S.pages.length ? pageCols(pg) : [];
+  if (tools.dataset.page !== String(pg) || !cs.length) tools.open = false;
+  tools.dataset.page = pg; tools.hidden = !cs.length;
+  if (!cs.length){ bar.replaceChildren(); return; }
+  const hit = selCols();
   bar.innerHTML = `<div class="colhead"><span class="sub">Page ${pg + 1}</span></div>
-    ${cs.length ? `<div class="need">Each column's tags stay together, in this order. Drag a pill to reorder, double-click to rename. In the Tags list, drag a tag out of a column or into another one.</div>
-    <div class="colchips" id="colChips">${cs.map((c, i) => `<span class="colchip${hit.includes(c) ? " on" : ""}" data-id="${c.id}"><span class="grip" aria-hidden="true">⠿</span><b class="cord">${i + 1}</b><span class="cname">${esc(colName(c, i))}</span><button type="button" class="x" data-id="${c.id}" title="Remove this column" aria-label="Remove ${esc(colName(c, i))}">×</button></span>`).join("")}</div>` : ""}`;
+    <div class="need">Drag columns to reorder them. Double-click a name to rename it. Drag tags between columns in the Tags list.</div>
+    <div class="colchips" id="colChips">${cs.map((c, i) => `<span class="colchip${hit.includes(c) ? " on" : ""}" data-id="${c.id}"><span class="grip" aria-hidden="true">⠿</span><b class="cord">${i + 1}</b><span class="cname">${esc(colName(c, i))}</span><button type="button" class="x" data-id="${c.id}" title="Remove this column" aria-label="Remove ${esc(colName(c, i))}">×</button></span>`).join("")}</div>`;
 
   bar.querySelectorAll(".colchip .x").forEach(x => x.addEventListener("click", e => { e.stopPropagation(); removeColumn(x.dataset.id); }));
   bar.querySelectorAll(".colchip").forEach(chip => chip.addEventListener("dblclick", e => { if (e.target.closest(".x")) return; const nm = chip.querySelector(".cname"); if (!nm) return; const c = cs.find(x => x.id === chip.dataset.id); const inp = document.createElement("input"); inp.className = "cedit"; inp.value = colName(c, cs.indexOf(c)); nm.replaceWith(inp); inp.focus(); inp.select();
@@ -5062,13 +5065,6 @@ function makePop(sec, head, btn, key, what, dx = 0){
     head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); });
   try { const pp = localStorage.getItem(key); if (pp) set(true, JSON.parse(pp)); } catch {}
 }
-makePop($("colSec"), $("csecH"), $("cpopBtn"), "pts:cpop", "column tools", 380);
-/* Columns section folds open and closed like the others */
-const setCsec = c => { $("colSec").classList.toggle("scoll", c); $("csecCar").textContent = c ? "▸" : "▾"; $("csecH").setAttribute("aria-expanded", !c); try { localStorage.setItem("pts:ccoll", c ? "1" : ""); } catch {} };
-$("csecH").addEventListener("click", e => { const sec = $("colSec"); if (e.target.closest(".gear") || sec.dataset.dragged){ delete sec.dataset.dragged; return; } setCsec(!sec.classList.contains("scoll")); });
-$("csecH").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); setCsec(!$("colSec").classList.contains("scoll")); } });
-try { if (localStorage.getItem("pts:ccoll")) setCsec(true); } catch {}
-$("colMake").addEventListener("click", () => addColumn("after"));
 const setOsec = c => { document.querySelector(".side").classList.toggle("ocoll", c); $("osecCar").textContent = c ? "▸" : "▾"; $("osecH").setAttribute("aria-expanded", !c); updateSelectionActions(); try { localStorage.setItem("pts:ocoll", c ? "1" : ""); } catch {} };
 const osecC = () => document.querySelector(".side").classList.contains("ocoll");
 $("osecH").addEventListener("click", () => setOsec(!osecC()));
@@ -5205,7 +5201,10 @@ document.addEventListener("keydown", e => {
   if (expanded){ e.preventDefault(); e.stopImmediatePropagation(); expanded.click(); expanded.focus({ preventScroll:true }); }
   else if (!pageTools.hidden){ e.stopImmediatePropagation(); hidePageTagTools(pageTools.contains(document.activeElement)); }
 }, true);
-$("stage").addEventListener("scroll", () => { closeMenu(); hidePageTagTools(); }, { passive:true });
+$("stage").addEventListener("scroll", () => {
+  if ($("cmenu").dataset.kind !== "actions") closeMenu();
+  hidePageTagTools();
+}, { passive:true });
 $("pagesBox").addEventListener("contextmenu", e => {
   const sheet = e.target.closest(".sheet"); if (!sheet) return; e.preventDefault();
   const v = S.views[+sheet.dataset.page]; const r = v.svg.getBoundingClientRect();
