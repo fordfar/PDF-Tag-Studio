@@ -10,6 +10,7 @@ const TAGGING_INSTRUCTIONS = [
   "Use H1 for the document title and H2–H6 for section headings based on their place in the hierarchy. A heading introduces the content that follows. Use the preceding heading level, when provided, to continue the hierarchy on later pages.",
   "Use P for prose, callouts, badges, course numbers, and other standalone labels. Size, boldface, or all caps alone do not make text a heading. For example, AI above a section about AI can be a heading, while AI beside footer icons is a label.",
   "When groupHeadings is true, group consecutive lines of one heading using their wording, spacing, alignment, and column. For example, Artificial, Intelligence, and For Learning and Design can be three lines of one course title even if the subtitle line is smaller. Keep separate headings or columns separate. Any block with existing:true must be returned on its own.",
+  "Only H1–H6 tags can group multiple blocks. Return one block ID per P tag, even when adjacent blocks continue the same paragraph.",
   "Put tags and the blocks within each tag in logical reading order. Follow the document's reading direction, read each column in sequence, and place captions and callouts near their related content. Boxes use a 0–1000 scale from the top left.",
   "If uncertain, keep blocks separate, keep the current tag for existing blocks, and use P for new blocks. Current tags on new blocks are preliminary guesses.",
   'Return JSON only, for example {"tags":[[["b1","b2"],"H1"],[["b3"],"P"]]}. Use every supplied ID exactly once. When groupHeadings is false, use one ID per tag.'
@@ -52,19 +53,21 @@ function parseTags(output, blocks, grouped){
   const tags = (typeof result === "string" ? JSON.parse(result) : result)?.tags;
   const remaining = new Map(blocks.map(block => [block.id, block]));
   if (!Array.isArray(tags) || !tags.length || tags.length > blocks.length) throw new Error("Invalid tags");
-  const plan = tags.map(entry => {
+  const plan = tags.flatMap(entry => {
     if (!Array.isArray(entry) || entry.length !== 2) throw new Error("Invalid tag");
     const [blockIds, tag] = entry;
     const ids = Array.isArray(blockIds) ? blockIds : [blockIds];
     if (!ids.length || typeof tag !== "string" || !ROLE.test(tag)) throw new Error("Invalid tag");
     const merging = ids.length > 1;
-    if (merging && (!grouped || !HEADING.test(tag))) throw new Error("Invalid heading group");
+    if (merging && !grouped) throw new Error("Invalid tag group");
     for (const id of ids){
       const block = remaining.get(id);
       if (!block || (merging && block.existing)) throw new Error("Invalid block in tag");
       remaining.delete(id);
     }
-    return [grouped ? ids : ids[0], tag];
+    // Keep model-suggested paragraphs as separate blocks so a valid heading plan still applies.
+    if (merging && tag === "P") return ids.map(id => [[id], tag]);
+    return [[grouped ? ids : ids[0], tag]];
   });
   if (remaining.size) throw new Error("Incomplete tags");
   return plan;
