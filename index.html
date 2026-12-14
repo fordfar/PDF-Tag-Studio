@@ -75,6 +75,7 @@ button{cursor:pointer}
 .viewer{display:grid;grid-template-rows:auto 1fr;min-height:0;min-width:0}
 .vtools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
 .vtools .btn{padding:3px 9px}
+.auto-tag-override{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);white-space:nowrap}
 .pageno{font-variant-numeric:tabular-nums;min-width:9ch;text-align:center}
 .hint{color:var(--muted);font-size:12px;margin-left:auto}
 .stage{overflow:auto;background:var(--stage);position:relative;min-height:0}
@@ -562,6 +563,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
         <span hidden><button class="btn" id="zBack">Back</button><button class="btn" id="zBackward">Backward</button><button class="btn" id="zForward">Forward</button><button class="btn" id="zFront">Front</button></span>
         <span class="sep" id="stackSep" hidden></span>
         <button class="btn" id="contrastBtn" title="Check fonts, characters and contrast">Check</button>
+        <label class="auto-tag-override" title="Reanalyze paragraph and heading tags and include text marked as an artifact. Existing lists, tables, figures and forms are preserved."><input type="checkbox" id="autoTagOverride"> Retag text &amp; include artifacts</label>
         <button class="btn" id="autoTagBtn" type="button" disabled>Auto-tag</button>
         <button class="btn" id="aiAssistBtn" type="button" hidden disabled>AI Assist…</button>
         <span class="crumbs" id="crumbs"></span>
@@ -2637,10 +2639,10 @@ function toLines(us){
 const autoTagTopDown = (a, b) => a.top - b.top || a.left - b.left;
 const RTL_LANG = /^(ar|fa|he|ur|ps|dv|yi|ug)(-|$)/i;
 
-function autoTagRuns(page, units = page.units, original = false, tagged = null){
+function autoTagRuns(page, units = page.units, original = false, tagged = null, includeArtifacts = false){
   const runs = [], masks = new Map();
   for (const u of units){
-    if (u.kind !== "text" || !u.bbox || u.isSplit || isDel(u) || u.tr === 3 || (u.tr === 7 && !u.clipPainted) || u.mcArt || S.opts.decor?.[u.id] || S.opts.decor?.[u.parent]) continue;
+    if (u.kind !== "text" || !u.bbox || u.isSplit || isDel(u) || u.tr === 3 || (u.tr === 7 && !u.clipPainted) || (!includeArtifacts && (u.mcArt || S.opts.decor?.[u.id] || S.opts.decor?.[u.parent]))) continue;
     const [left, top, width, height] = vrect(u.bbox, page.vp1);
     if (width <= 0 || height <= 0) continue;
     const replacement = original ? null : S.actual[u.id] ?? S.opts.txt?.[u.id];
@@ -2796,10 +2798,33 @@ function autoTagPromotions(nodes, pages, bodySize, rtl){
   return { promotions, existingHeadings };
 }
 
-function autoTagPlan(){
+const AUTO_TEXT_TAG = /^(?:P|H[1-6])$/;
+function autoTagOverrideCandidates(){
+  indexUnits();
+  const protectedIds = new Set(), retaggableNodes = new Set(), scopeById = new Map();
+  const visit = (list, scopeId = null) => {
+    for (const n of list){
+      if (n.tag === "Sect" && !n.obj){ n.units.forEach(id => protectedIds.add(id)); visit(n.kids, n.id); continue; }
+      if (AUTO_TEXT_TAG.test(n.tag) && !n.obj && !n.kids.length){
+        retaggableNodes.add(n); n.units.forEach(id => scopeById.set(id, scopeId)); continue;
+      }
+      allUnits(n).forEach(id => protectedIds.add(id));
+    }
+  };
+  visit(S.tree);
+  const candidateIds = new Set(scopeById.keys());
+  for (const u of S.units.values()){
+    if (u.kind === "text" && u.bbox && !nodeOfUnit.has(u.id) && !protectedIds.has(u.id)){
+      candidateIds.add(u.id); scopeById.set(u.id, null);
+    }
+  }
+  return { candidateIds, protectedIds, retaggableNodes, scopeById };
+}
+function autoTagPlan(override = false){
   const nodes = flat();
-  const tagged = new Set(nodes.flatMap(({ n }) => n.units));
-  const pages = S.pages.map(page => ({ page, runs:autoTagRuns(page, page.units, false, tagged) }));
+  const candidates = override ? autoTagOverrideCandidates() : null;
+  const tagged = override ? candidates.protectedIds : new Set(nodes.flatMap(({ n }) => n.units));
+  const pages = S.pages.map(page => ({ page, runs:autoTagRuns(page, page.units, false, tagged, override) }));
   const fontWeights = new Map();
   let weight = 0, boldWeight = 0;
   for (const { runs } of pages) for (const run of runs){
@@ -2810,9 +2835,22 @@ function autoTagPlan(){
   }
   const bodySize = [...fontWeights].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] || 12;
   const rtl = RTL_LANG.test(S.docLang || "");
-  const blocks = [];
-  for (const { page, runs } of pages){
-    const lines = autoTagReadingOrder(page, autoTagLines(runs.filter(r => !tagged.has(r.unit.id)), rtl), bodySize, rtl);
+  const blocks = [], groups = [];
+  if (override){
+    for (const { page, runs } of pages){
+      const byScope = new Map();
+      for (const run of runs){
+        const id = run.unit.id;
+        if (tagged.has(id) || !candidates.candidateIds.has(id)) continue;
+        const scopeId = candidates.scopeById.get(id) ?? null;
+        if (!byScope.has(scopeId)) byScope.set(scopeId, []);
+        byScope.get(scopeId).push(run);
+      }
+      for (const [scopeId, scopedRuns] of byScope) groups.push({ page, runs:scopedRuns, scopeId });
+    }
+  } else groups.push(...pages.map(({ page, runs }) => ({ page, runs:runs.filter(r => !tagged.has(r.unit.id)), scopeId:null })));
+  for (const { page, runs, scopeId } of groups){
+    const lines = autoTagReadingOrder(page, autoTagLines(runs.slice(), rtl), bodySize, rtl);
     let block = null;
     lines.forEach((line, i) => {
       const prev = lines[i - 1], next = lines[i + 1];
@@ -2827,12 +2865,12 @@ function autoTagPlan(){
         !/^\s*(?:[•●▪◦]|\(?\d{1,3}[.)]\s)/.test(line.text);
       if (join){ block.ids.push(...line.ids); block.lineCount++; }
       else {
-        block = { page:page.i, top:line.top, ids:line.ids.slice(), size:line.size, heading, tag:"P", lineCount:1 };
+        block = { page:page.i, top:line.top, ids:line.ids.slice(), size:line.size, heading, tag:"P", lineCount:1, ...(override ? { scopeId } : {}) };
         blocks.push(block);
       }
     });
   }
-  const { promotions, existingHeadings } = autoTagPromotions(nodes, pages, bodySize, rtl);
+  const { promotions, existingHeadings } = override ? { promotions:[], existingHeadings:[] } : autoTagPromotions(nodes, pages, bodySize, rtl);
   const headings = [...blocks.filter(b => b.heading), ...promotions];
   const title = existingHeadings.some(h => h.tag === "H1") ? null : headings
     .filter(h => h.page === 0 && h.top <= S.pages[0].h * 0.3 && h.size >= bodySize * 1.35)
@@ -2847,22 +2885,35 @@ function autoTagPlan(){
     const level = headingSizes.findIndex(size => similar(size, heading.size)) + 2;
     heading.tag = heading === title ? "H1" : matching?.tag || `H${Math.min(level, 6)}`;
   }
-  return { blocks, promotions };
+  return { blocks, promotions, ...(override ? candidates : {}) };
 }
 
-function applyAutoTags(){
-  const { blocks, promotions } = autoTagPlan();
+function applyAutoTags(override = $("autoTagOverride").checked){
+  const plan = autoTagPlan(override), { blocks, promotions } = plan;
   if (!blocks.length && !promotions.length){
     toast("No new tags or heading changes found.");
     return false;
   }
   const added = blocks.map(item => autoTagNode(item.tag, item.ids));
   for (const { node, tag } of promotions) node.tag = tag;
-  S.tree = mergeAutoTagNodes(added);
+  if (override){
+    const processed = new Set(blocks.flatMap(item => item.ids));
+    for (const node of plan.retaggableNodes) node.units = node.units.filter(id => !processed.has(id));
+    for (const id of processed){
+      delete S.opts.decor?.[id];
+      if (S.units.get(id)?.mcArt) (S.opts.taggedArtifacts ||= {})[id] = 1;
+    }
+    blocks.forEach((item, i) => {
+      const parent = item.scopeId ? findNode(item.scopeId)?.n : null;
+      insertByPos(parent ? parent.kids : S.tree, added[i]);
+    });
+    prune();
+  } else S.tree = mergeAutoTagNodes(added);
   finishAutoTagChange([...promotions.map(({ node }) => node), ...added]);
   const summary = [];
-  if (added.length) summary.push(`Added ${added.length} ${added.length === 1 ? "tag" : "tags"}.`);
+  if (added.length) summary.push(`${override ? "Re-tagged" : "Added"} ${added.length} ${added.length === 1 ? "text block" : "text blocks"}.`);
   if (promotions.length) summary.push(`Changed ${promotions.length} ${promotions.length === 1 ? "paragraph to a heading" : "paragraphs to headings"}.`);
+  if (override) summary.push("Lists, tables, figures and forms were preserved.");
   toast(summary.join(" ") + " Undo restores the previous tags.", 5000);
   return true;
 }
@@ -3433,7 +3484,7 @@ const LIST_TYPES = [["Bulleted", [["Disc", "• Disc"], ["Circle", "○ Circle"]
 const listTypeName = v => LIST_TYPES.flatMap(g => g[1]).find(x => x[0] === v)?.[1] || "";
 const listTypeOptions = v => `<option value="" ${v ? "" : "selected"}>Not set</option>` + LIST_TYPES.map(([g, opts]) => `<optgroup label="${g}">${opts.map(([k, t]) => `<option value="${k}" ${k === v ? "selected" : ""}>${t}</option>`).join("")}</optgroup>`).join("");
 function renderAll(){ if ($("cmenu").dataset.kind === "actions") closeMenu(); hidePageTagTools(); updTitleShow(); computeStructWarn(); drawOverlays(); renderSel(); renderOrder(); renderFoot();
-  $("autoTagBtn").disabled = $("aiAssistBtn").disabled = !S.pages.length || !!S.editMode; }
+  $("autoTagBtn").disabled = $("aiAssistBtn").disabled = $("autoTagOverride").disabled = !S.pages.length || !!S.editMode; }
 function renderCrumbs(){
   const box = $("crumbs"); if (S.enter && !findNode(S.enter)) S.enter = null;
   const ch = S.enter ? chainOf(S.enter) : [];
@@ -4300,20 +4351,20 @@ async function buildOutput(opts = {}){
         { const lg = lgrp.get(c.id); if (lg && !lg.bad){ if (lg.done) continue;
             const cmap = new Map(pieces.filter(x => x.type === "own").map(x => [x.chunk.id, x.chunk])); const blk = layoutBlock(lg, cmap, c);
             if (!blk) lg.bad = true; else { lg.done = true; out.push(...c.oc); const node = nodeOfUnit.get(c.id);
-              if (node && !pc.art){ const m = counts.get(key) || 0; counts.set(key, m + 1); lg.us.forEach(u => unitStream.set(u.id, { key, m, pi, stm })); out.push(`/${contentTag(node.tag)} <</MCID ${m}>> BDC`); } else out.push("/Artifact BMC");
+              if (node && (!pc.art || lg.us.every(u => S.opts.taggedArtifacts?.[u.id]))){ const m = counts.get(key) || 0; counts.set(key, m + 1); lg.us.forEach(u => unitStream.set(u.id, { key, m, pi, stm })); out.push(`/${contentTag(node.tag)} <</MCID ${m}>> BDC`); } else out.push("/Artifact BMC");
               out.push("q"); if (c.pre) out.push(c.pre); out.push(blk, "Q", "EMC"); c.oc.forEach(() => out.push("EMC")); continue; } } }
         { const og = S.opts.outline?.[c.id]; const u = S.units.get(c.id); if (og && u?.kind === "text"){
             const mates = pieces.filter(x => x.type === "own" && S.opts.outline?.[x.chunk.id] === og && fillOps(x.chunk.pre) === fillOps(c.pre) && !S.opts.del?.[x.chunk.id]).map(x => x.chunk);
             if (outDone.has(c.id)) continue; const inv0 = invM(u.ctm); let path = "";
             try { path = mates.map(m => { const um = S.units.get(m.id); outDone.add(m.id); return outlinePath(um, mul(um.M, inv0)); }).join("\n"); } catch (e){ console.warn(e); mates.forEach(m => outDone.delete(m.id)); path = ""; }
             if (path){ out.push(...c.oc); const node = nodeOfUnit.get(c.id); const words = mates.map(m => S.actual[m.id] || unitText(S.units.get(m.id))).join(" "); const act = words ? ` /ActualText ${hexText(words)}` : "";
-              if (node && !pc.art){ const m = counts.get(key) || 0; counts.set(key, m + 1); mates.forEach(x => { if (nodeOfUnit.get(x.id) === node) unitStream.set(x.id, { key, m, pi, stm }); }); out.push(`/${contentTag(node.tag)} <</MCID ${m}${act}>> BDC`); } else out.push(act ? `/Artifact <<${act.trim()}>> BDC` : "/Artifact BMC");
+              if (node && (!pc.art || mates.every(x => S.opts.taggedArtifacts?.[x.id]))){ const m = counts.get(key) || 0; counts.set(key, m + 1); mates.forEach(x => { if (nodeOfUnit.get(x.id) === node) unitStream.set(x.id, { key, m, pi, stm }); }); out.push(`/${contentTag(node.tag)} <</MCID ${m}${act}>> BDC`); } else out.push(act ? `/Artifact <<${act.trim()}>> BDC` : "/Artifact BMC");
               out.push("q"); { const gp = geomPrefix(c.id); if (gp) out.push(gp); } if (c.pre) out.push(c.pre); if (S.fix[c.id]) out.push(fixOp(c.id)); out.push(path, "f", "Q", "EMC"); c.oc.forEach(() => out.push("EMC")); continue; } } }
         const pcs = splitIds(c.id); if (pcs){ out.push(...splitBodies(c, pcs, key, pi, stm)); continue; }
         out.push(...c.oc);
         const node = nodeOfUnit.get(c.id);
         const act = S.actual[c.id] ? ` /ActualText ${hexText(S.actual[c.id])}` : "";
-        if (node && !pc.art){ const m = counts.get(key) || 0; counts.set(key, m + 1); unitStream.set(c.id, { key, m, pi, stm }); out.push(`/${contentTag(node.tag)} <</MCID ${m}${act}>> BDC`); }
+        if (node && (!pc.art || S.opts.taggedArtifacts?.[c.id])){ const m = counts.get(key) || 0; counts.set(key, m + 1); unitStream.set(c.id, { key, m, pi, stm }); out.push(`/${contentTag(node.tag)} <</MCID ${m}${act}>> BDC`); }
         else out.push(act ? `/Artifact <<${act.trim()}>> BDC` : "/Artifact BMC");
         out.push("q"); { const gp = geomPrefix(c.id); if (gp) out.push(gp); } if (c.pre) out.push(c.pre); if (S.fix[c.id]) out.push(fixOp(c.id)); { const sw2 = S.opts.lw?.[c.id], sc2 = S.opts.sfix?.[c.id]; if (sw2 != null) out.push(`${fmtNum(sw2)} w`); if (sc2) out.push(`${hexRgb(sc2).map(fmtNum).join(" ")} RG`); } out.push(fontBody(c) || editedBody(c)); out.push("Q"); out.push("EMC");
         c.oc.forEach(() => out.push("EMC")); } finally { out.push(...dupBodies(c0, key, pi, stm)); }
