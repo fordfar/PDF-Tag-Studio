@@ -2,6 +2,7 @@ const MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const UTC_DAY_MS = 86_400_000;
 const MAX_REQUEST_BYTES = 900_000;
 const MAX_BLOCKS = 96;
+const MAX_BATCH_PAGES = 4;
 const ROLE = /^(?:P|H[1-6])$/;
 const HEADING = /^H[1-6]$/;
 const CORS = { "Access-Control-Allow-Methods":"POST, OPTIONS", "Access-Control-Allow-Headers":"Authorization, Content-Type",
@@ -33,9 +34,9 @@ async function readPilotPage(request){
   return JSON.parse(text + decoder.decode());
 }
 
-function validPage(page){
+function validPage(page, forceGrouped = false){
   if (typeof page?.image !== "string" || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(page.image)) return false;
-  const grouped = page.planVersion === 2;
+  const grouped = forceGrouped || page.planVersion === 2;
   if (page.planVersion !== undefined && !grouped) return false;
   if (grouped){
     const { direction, precedingHeading } = page.context || {};
@@ -48,6 +49,18 @@ function validPage(page){
       typeof b.current === "string" && ROLE.test(b.current) && Array.isArray(b.box) && b.box.length === 4 &&
       b.box.every(p => Number.isInteger(p) && p >= 0 && p <= 1000) && (!grouped || typeof b.existing === "boolean") &&
       (b.lineCount === undefined || (Number.isSafeInteger(b.lineCount) && b.lineCount >= 1)));
+}
+
+function validDocumentBatch(batch){
+  if (!Array.isArray(batch.pages) || batch.pages.length < 1 || batch.pages.length > MAX_BATCH_PAGES) return false;
+  let totalBlocks = 0, previousIndex = -1;
+  for (const page of batch.pages){
+    if (!Number.isSafeInteger(page.index) || page.index <= previousIndex ||
+      !validPage({ ...page, planVersion:2 }, true)) return false;
+    previousIndex = page.index;
+    totalBlocks += page.blocks.length;
+  }
+  return totalBlocks <= MAX_BLOCKS;
 }
 
 function headingLine(block){
@@ -104,6 +117,22 @@ function parseTags(output, blocks, grouped){
   });
   if (remaining.size) throw new Error("Incomplete tags");
   return plan;
+}
+
+function parseDocumentTags(output, pages){
+  const result = output?.response ?? output?.choices?.[0]?.message?.content;
+  const planned = (typeof result === "string" ? JSON.parse(result) : result)?.pages;
+  if (!Array.isArray(planned) || planned.length !== pages.length) throw new Error("Invalid page plans");
+  const remaining = new Map(pages.map(page => [page.index, page]));
+  const parsed = planned.map(plan => {
+    if (!Number.isSafeInteger(plan?.index)) throw new Error("Invalid page plan");
+    const page = remaining.get(plan.index);
+    if (!page) throw new Error("Invalid page plan");
+    remaining.delete(plan.index);
+    return { index:page.index, tags:parseTags({ response:{ tags:plan.tags } }, page.blocks, true) };
+  });
+  if (remaining.size) throw new Error("Incomplete page plans");
+  return parsed.sort((a, b) => a.index - b.index);
 }
 
 function limit(value, fallback){
@@ -169,7 +198,10 @@ export default {
     let page;
     try { page = await readPilotPage(request); }
     catch (error){ return reply(error instanceof RangeError ? 413 : 400, { error:"The page payload could not be read." }); }
-    if (!validPage(page)) return reply(400, { error:"The page or candidate text is outside the pilot limits." });
+    const documentBatch = page.planVersion === 3;
+    if (documentBatch ? !validDocumentBatch(page) : !validPage(page)){
+      return reply(400, { error:"The page or candidate text is outside the pilot limits." });
+    }
 
     if (publicPilot || env.PILOT_QUOTA_MODE !== "provider"){
       const address = request.headers.get("CF-Connecting-IP");
@@ -190,19 +222,34 @@ export default {
     }
 
     const grouped = page.planVersion === 2;
-    const layout = { groupHeadings:grouped, context:grouped ? page.context : null, blocks:page.blocks };
+    const layout = documentBatch
+      ? { groupHeadings:true, pages:page.pages.map(({ index, context, blocks }) => ({ index, context, blocks })) }
+      : { groupHeadings:grouped, context:grouped ? page.context : null, blocks:page.blocks };
+    const content = documentBatch
+      ? [
+          { type:"text", text:JSON.stringify(layout) },
+          ...page.pages.flatMap(({ index, image }) => [
+            { type:"text", text:`Visual page ${index + 1}:` },
+            { type:"image_url", image_url:{ url:image } }
+          ])
+        ]
+      : [
+          { type:"text", text:JSON.stringify(layout) },
+          { type:"image_url", image_url:{ url:page.image } }
+        ];
     let result;
     try {
       result = await env.AI.run(MODEL, {
         messages:[
-          { role:"system", content:TAGGING_INSTRUCTIONS },
-          { role:"user", content:[
-            { type:"text", text:JSON.stringify(layout) },
-            { type:"image_url", image_url:{ url:page.image } }
-          ] }
+          { role:"system", content:documentBatch
+            ? TAGGING_INSTRUCTIONS.replace("the supplied text blocks on one page", "the supplied text blocks across the supplied document pages")
+              .replace('Return JSON only, for example {"tags":[[["b1","b2"],"H1"],[["b3"],"P"]]}. Use every supplied ID exactly once. When groupHeadings is false, use one ID per tag.',
+                'Return JSON only, with one entry per supplied page, for example {"pages":[{"index":0,"tags":[[["b1","b2"],"H1"],[["b3"],"P"]]}]}. Use every supplied page and every block ID exactly once. Keep page-local block IDs within their own page.')
+            : TAGGING_INSTRUCTIONS },
+          { role:"user", content }
         ],
         response_format:{ type:"json_object" },
-        max_tokens:2400,
+        max_tokens:3200,
         temperature:0
       });
     } catch (error){
@@ -212,7 +259,9 @@ export default {
       return reply(502, { code:"model_request_failed", error:"Cloudflare could not complete the AI request." });
     }
     try {
-      return reply(200, { tags:parseTags(result, page.blocks, grouped) });
+      return reply(200, documentBatch
+        ? { pages:parseDocumentTags(result, page.pages) }
+        : { tags:parseTags(result, page.blocks, grouped) });
     } catch (error){
       const code = error instanceof SyntaxError ? "invalid_plan_json" : "invalid_tag_plan";
       return reply(502, { code, error:"AI Assist did not return a tag plan it could safely apply." });

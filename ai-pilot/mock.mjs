@@ -13,8 +13,13 @@ const records = new Map();
 const env = {
   ALLOWED_ORIGINS:origin, PILOT_KEYS:JSON.stringify([key]), DAILY_LIMIT:"2", TESTER_DAILY_LIMIT:"2",
   AI:{ async run(_model, { messages }) {
-    const { blocks } = JSON.parse(messages[1].content[0].text);
-    return { response:{ tags:blocks.map(({ id, current }) => [[id], current]) } };
+    const layout = JSON.parse(messages[1].content[0].text);
+    if (Array.isArray(layout.pages)){
+      return { response:{ pages:layout.pages.map(page => ({
+        index:page.index, tags:page.blocks.map(({ id, current }) => [[id], current])
+      })) } };
+    }
+    return { response:{ tags:layout.blocks.map(({ id, current }) => [[id], current]) } };
   }}
 };
 const quota = new PilotQuota({ storage:{
@@ -49,5 +54,5 @@ createServer(async (req, res) => {
   } catch { res.writeHead(500).end(); }
 }).listen(port, host, () => {
   console.log(`Mock pilot: ${origin}/?ai-pilot=${encodeURIComponent(origin + "/assist")}`);
-  console.log(`Mock access key: ${key}. Two requests per run.`);
+  console.log(`Mock access key: ${key}. Two batch requests per run.`);
 });

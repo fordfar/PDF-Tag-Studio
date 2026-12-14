@@ -524,7 +524,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
   <header class="bar">
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 1.4H11.8L16.6 6.2V17.4A1.4 1.4 0 0 1 15.2 18.8H4.8A1.4 1.4 0 0 1 3.4 17.4V6.2Z"/><circle cx="10" cy="5.2" r="1.2"/><path d="M10.9 4.3C12.6 2 15.5 .2 18.6 .4"/><path d="M6.6 9.6h6.8M6.6 12.6h6.8M6.6 15.6h5.1"/></g></svg>
-      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.7.1</span>
+      PDF Tag Studio <span class="beta" title="Beta release version">Beta 2.7.2</span>
     </div>
     <span class="file" id="fileName" role="button" tabindex="0" title="Click to rename">No file</span>
     <div class="spacer"></div>
@@ -565,7 +565,7 @@ body.zooming .sheet svg:active{cursor:crosshair}
         <button class="btn" id="contrastBtn" title="Check fonts, characters and contrast">Check</button>
         <label class="auto-tag-override" title="Reanalyze paragraph and heading tags and include text marked as an artifact. Existing lists, tables, figures and forms are preserved."><input type="checkbox" id="autoTagOverride"> Retag text &amp; include artifacts</label>
         <button class="btn" id="autoTagBtn" type="button" disabled>Auto-tag</button>
-        <button class="btn" id="aiAssistBtn" type="button" hidden disabled>AI Assist…</button>
+        <button class="btn" id="aiAssistBtn" type="button" hidden disabled>AI-tag document…</button>
         <span class="crumbs" id="crumbs"></span>
       </div>
       <div class="stage" id="stage">
@@ -662,11 +662,11 @@ body.zooming .sheet svg:active{cursor:crosshair}
 <div class="cmenu" id="cmenu" hidden></div>
 <dialog class="ai-dialog" id="aiAssistDialog" aria-labelledby="aiAssistTitle">
   <form id="aiAssistForm">
-    <h2 id="aiAssistTitle">AI Assist pilot</h2>
+    <h2 id="aiAssistTitle">AI-tag the document</h2>
     <p id="aiAssistNotice"></p>
     <label id="aiAssistInviteField">Pilot invite code <input id="aiAssistKey" type="password" maxlength="128" autocomplete="off" required></label>
     <p id="aiAssistStatus" role="status"></p>
-    <div class="ai-dialog-actions"><button class="btn" type="button" id="changeAiAssistCode" hidden>Change invite code</button><button class="btn" type="button" id="cancelAiAssist">Cancel</button><button class="btn primary" type="submit" id="runAiAssist">Send page and tag</button></div>
+    <div class="ai-dialog-actions"><button class="btn" type="button" id="changeAiAssistCode" hidden>Change invite code</button><button class="btn" type="button" id="cancelAiAssist">Cancel</button><button class="btn primary" type="submit" id="runAiAssist">Analyze &amp; tag document</button></div>
   </form>
 </dialog>
 
@@ -2923,8 +2923,8 @@ function autoTagNode(tag, ids){
   if (ids.length > 1) node.unitOrder = ids.slice();
   return node;
 }
-function mergeAutoTagNodes(added){
-  const existing = S.tree, merged = [];
+function mergeAutoTagNodes(added, existing = S.tree){
+  const merged = [];
   let i = 0;
   for (const node of added){
     while (i < existing.length && cmpNodes(existing[i], node) <= 0) merged.push(existing[i++]);
@@ -2954,71 +2954,134 @@ function finishAutoTagChange(changedTags){
 
 /* ---------- optional AI Assist pilot ---------- */
 const AI_ROLE = /^(?:P|H[1-6])$/;
+const AI_BATCH_BLOCKS = 96;
+const AI_BATCH_PAGES = 4;
+const AI_BATCH_BYTES = 800_000;
 function aiHeadingContext(pg){
   const preceding = flat().findLast(({ n }) => /^H[1-6]$/.test(n.tag) &&
     allUnits(n).some(id => S.units.get(id)?.page < pg));
   return { direction:RTL_LANG.test(S.docLang || "") ? "rtl" : "ltr", precedingHeading:preceding?.n.tag ?? null };
 }
 
-function aiPageCandidates(pg){
-  const page = S.pages[pg];
-  const candidates = autoTagPlan().blocks.filter(block => block.page === pg).map(block => ({ ids:block.ids, current:block.tag, lineCount:block.lineCount }));
-  for (const n of S.tree){
-    if (AI_ROLE.test(n.tag) && !n.obj && !n.kids.length && n.units.length && n.units.every(id => {
-      const u = S.units.get(id);
-      return u?.page === pg && u.kind === "text" && u.bbox && !isDel(u);
-    })) candidates.push({ node:n, ids:n.units, current:n.tag });
-  }
-  return candidates.map(candidate => {
-    const coords = candidate.ids.map(id => S.units.get(id).bbox).reduce(union, null);
+function aiDocumentCandidates(){
+  const plan = autoTagPlan(true), byPage = new Map();
+  const add = (pg, { ids, current, lineCount, scopeId, existing }) => {
+    const page = S.pages[pg];
+    ids = ids.filter(id => {
+      const unit = S.units.get(id);
+      return unit?.kind === "text" && unit.bbox && !isDel(unit);
+    });
+    if (!ids.length) return;
+    const coords = ids.map(id => S.units.get(id).bbox).reduce(union, null);
     const [x, y, w, h] = vrect(coords, page.vp1);
     const at = (p, max) => Math.max(0, Math.min(1000, Math.round(1000 * p / max)));
-    return { ...candidate, text:textOf(candidate.ids).slice(0, 320), box:[at(x, page.w), at(y, page.h), at(x+w, page.w), at(y+h, page.h)] };
-  }).filter(candidate => candidate.text.trim()).sort((a,b) => a.box[1] - b.box[1] || a.box[0] - b.box[0])
-    .map((candidate, i) => ({ ...candidate, id:`b${i+1}` }));
+    const text = textOf(ids).slice(0, 320);
+    if (!text.trim()) return;
+    if (!byPage.has(page.i)) byPage.set(page.i, []);
+    byPage.get(page.i).push({
+      ids, current, lineCount, scopeId:scopeId ?? null, existing, text,
+      box:[at(x, page.w), at(y, page.h), at(x+w, page.w), at(y+h, page.h)]
+    });
+  };
+  for (const node of plan.retaggableNodes){
+    const byNodePage = new Map();
+    for (const id of node.units){
+      const unit = S.units.get(id);
+      if (!unit || unit.kind !== "text" || !unit.bbox || isDel(unit)) continue;
+      if (!byNodePage.has(unit.page)) byNodePage.set(unit.page, []);
+      byNodePage.get(unit.page).push(id);
+    }
+    for (const [pg, ids] of byNodePage){
+      add(pg, { ids, current:node.tag, lineCount:1, scopeId:plan.scopeById.get(ids[0]), existing:true });
+    }
+  }
+  for (const block of plan.blocks){
+    const ids = block.ids.filter(id => !nodeOfUnit.has(id));
+    if (ids.length){
+      add(block.page, { ids, current:block.tag, lineCount:block.lineCount,
+        scopeId:plan.scopeById.get(ids[0]), existing:false });
+    }
+  }
+  const pages = [...byPage].sort((a, b) => a[0] - b[0]).map(([index, blocks]) => ({
+    index, context:aiHeadingContext(index),
+    blocks:blocks.sort((a, b) => a.box[1] - b.box[1] || a.box[0] - b.box[0])
+      .map((block, i) => ({ ...block, id:`b${i + 1}` }))
+  }));
+  if (pages.some(page => page.blocks.length > AI_BATCH_BLOCKS)){
+    throw new Error(`A page has more than ${AI_BATCH_BLOCKS} text blocks. Use regular Auto-tag on that page, then try AI Assist again.`);
+  }
+  return { pages, retaggableNodes:plan.retaggableNodes };
 }
 
-function applyAiPlan(candidates, tags){
-  const byId = new Map(candidates.map(c => [c.id, c]));
-  if (!Array.isArray(tags) || !tags.length || tags.length > candidates.length) throw new Error("AI Assist returned an invalid tag plan.");
-  const entries = tags.map(entry => {
-    if (!Array.isArray(entry) || entry.length !== 2) throw new Error("AI Assist returned an invalid tag plan.");
-    const [blockIds, tag] = entry;
-    const ids = Array.isArray(blockIds) ? blockIds : [blockIds];
-    if (!ids.length || typeof tag !== "string" || !AI_ROLE.test(tag)) throw new Error("AI Assist returned an invalid tag plan.");
-    const blocks = ids.map(id => {
-      const candidate = byId.get(id);
-      if (!candidate) throw new Error("AI Assist returned an invalid tag plan.");
-      byId.delete(id);
-      return candidate;
-    });
-    if (blocks.length > 1 && (tag === "P" || blocks.some(block => block.node))) throw new Error("AI Assist returned an invalid tag plan.");
-    return { tag, node:blocks[0].node, ids:blocks.flatMap(block => block.ids) };
-  });
-  if (byId.size) throw new Error("AI Assist returned an incomplete tag plan.");
-  const added = [], changed = [], ranks = new Map();
-  // Merge newly tagged text by position before applying suggestions between protected rows.
-  for (const [order, entry] of entries.entries()){
-    const node = entry.node || autoTagNode(entry.tag, entry.ids);
-    ranks.set(node, order);
-    if (!entry.node) added.push(node);
-    else if (node.tag !== entry.tag){ node.tag = entry.tag; changed.push(node); }
+function applyAiDocumentPlan(candidatePlan, pagePlans){
+  const candidatesByPage = new Map(candidatePlan.pages.map(page => [page.index, new Map(page.blocks.map(block => [block.id, block]))]));
+  const seen = new Set(), insertions = [], processed = new Set();
+  let rank = 0;
+  for (const pagePlan of pagePlans){
+    const byId = candidatesByPage.get(pagePlan.index);
+    if (!byId || !Array.isArray(pagePlan.tags)) throw new Error("AI Assist returned an invalid document plan.");
+    for (const entry of pagePlan.tags){
+      if (!Array.isArray(entry) || entry.length !== 2) throw new Error("AI Assist returned an invalid document plan.");
+      const [blockIds, tag] = entry, ids = Array.isArray(blockIds) ? blockIds : [blockIds];
+      if (!ids.length || typeof tag !== "string" || !AI_ROLE.test(tag)) throw new Error("AI Assist returned an invalid document plan.");
+      const blocks = ids.map(id => {
+        const key = `${pagePlan.index}:${id}`, block = byId.get(id);
+        if (!block || seen.has(key)) throw new Error("AI Assist returned an invalid document plan.");
+        seen.add(key);
+        byId.delete(id);
+        return block;
+      });
+      if (blocks.length > 1 && (tag === "P" || blocks.some(block => block.existing))) throw new Error("AI Assist returned an unsafe tag group.");
+      const scopeId = blocks[0].scopeId;
+      if (blocks.some(block => block.scopeId !== scopeId)) throw new Error("AI Assist returned a group across protected sections.");
+      const unitIds = blocks.flatMap(block => block.ids);
+      unitIds.forEach(id => processed.add(id));
+      insertions.push({ scopeId, rank:rank++, node:autoTagNode(tag, unitIds) });
+    }
+    if (byId.size !== 0) throw new Error("AI Assist returned an incomplete document plan.");
+    candidatesByPage.delete(pagePlan.index);
   }
-  const merged = mergeAutoTagNodes(added.slice().sort(cmpNodes));
-  const ordered = [];
-  let pending = [];
-  const flush = () => { ordered.push(...pending.sort((a,b) => ranks.get(a) - ranks.get(b))); pending = []; };
-  for (const node of merged){
-    if (ranks.has(node)) pending.push(node);
-    else { flush(); ordered.push(node); }
+  if (candidatesByPage.size) throw new Error("AI Assist did not return a plan for every analyzed page.");
+
+  const scopeParents = new Map();
+  for (const item of insertions){
+    if (item.scopeId && !scopeParents.has(item.scopeId)){
+      const parent = findNode(item.scopeId)?.n;
+      if (!parent) throw new Error("A section changed during AI analysis. Try again.");
+      scopeParents.set(item.scopeId, parent);
+    }
   }
-  flush();
-  const moved = ordered.filter((node, i) => ranks.has(node) && node !== merged[i]);
-  if (!added.length && !changed.length && !moved.length){ toast("AI Assist found no tag or reading-order changes.", 5000); return; }
-  S.tree = ordered;
-  finishAutoTagChange([...changed, ...added, ...moved]);
-  const summary = [added.length && `added ${added.length}`, changed.length && `retagged ${changed.length}`, moved.length && `reordered ${moved.length}`].filter(Boolean).join(", ");
-  toast(`AI Assist ${summary}. Undo restores the previous tags.`, 6000);
+  for (const node of candidatePlan.retaggableNodes){
+    node.units = node.units.filter(id => !processed.has(id));
+    if (!node.units.length && !node.kids.length) detach(node);
+  }
+  for (const id of processed){
+    delete S.opts.decor?.[id];
+    if (S.units.get(id)?.mcArt) (S.opts.taggedArtifacts ||= {})[id] = 1;
+  }
+  const byScope = new Map();
+  for (const item of insertions){
+    if (!byScope.has(item.scopeId)) byScope.set(item.scopeId, []);
+    byScope.get(item.scopeId).push(item);
+  }
+  for (const [scopeId, items] of byScope){
+    const target = scopeId ? scopeParents.get(scopeId).kids : S.tree;
+    const rankByNode = new Map(items.map(item => [item.node, item.rank]));
+    const merged = mergeAutoTagNodes(items.map(item => item.node).sort(cmpNodes), target);
+    const ordered = [], pending = [];
+    const flush = () => ordered.push(...pending.splice(0).sort((a, b) => rankByNode.get(a) - rankByNode.get(b)));
+    for (const node of merged){
+      if (rankByNode.has(node)) pending.push(node);
+      else { flush(); ordered.push(node); }
+    }
+    flush();
+    if (scopeId) scopeParents.get(scopeId).kids = ordered;
+    else S.tree = ordered;
+  }
+  prune();
+  if (!insertions.length){ toast("AI Assist found no eligible text to tag.", 5000); return; }
+  finishAutoTagChange(insertions.map(item => item.node));
+  toast(`AI Assist retagged ${processed.size} text items across ${pagePlans.length} pages. Lists, tables, figures and forms were preserved. Review the result; Undo restores the previous tags.`, 7000);
 }
 
 const LBL_RE = /^\s*([•●○◦▪■□►▸‣⁃–—\-*·✓✔❖➢]|\(?\d{1,3}[.)]|\(?[a-zA-Z][.)]|\(?[ivxlcIVXLC]{1,5}[.)])\s*$/;
@@ -5494,7 +5557,7 @@ if (aiPilotEndpoint){
   const inviteInput = $("aiAssistKey"), inviteField = $("aiAssistInviteField"), changeInvite = $("changeAiAssistCode");
   const mock = document.body.hasAttribute("data-ai-mock") && aiPilotEndpoint.origin === location.origin;
   const inviteStorageKey = `pdf-tag-studio:ai-invite:${aiPilotEndpoint.href}`;
-  let pilotPage, request, savedInvite = "";
+  let request, savedInvite = "";
   function useInvite(code){
     savedInvite = code;
     inviteField.hidden = inviteInput.disabled = !!code;
@@ -5511,14 +5574,13 @@ if (aiPilotEndpoint){
     changeInvite.addEventListener("click", () => { useInvite(""); status.textContent = ""; inviteInput.focus(); });
   }
   $("aiAssistBtn").hidden = false;
-  if (mock) $("aiAssistTitle").textContent = "AI Assist mock pilot";
-  $("importPrivacy").textContent = "Your PDF stays in this browser. Optional AI Assist can send a page image and text for analysis.";
+  if (mock) $("aiAssistTitle").textContent = "AI-tag document mock";
+  $("importPrivacy").textContent = "Your PDF stays in this browser. Optional AI Assist can send page images and extracted text for analysis.";
   $("aiAssistBtn").addEventListener("click", () => {
     if (!$("busy").hidden || dialog.open) return;
-    pilotPage = S.cur;
     const disclosure = mock ? "This preview uses simulated responses and a two-request quota. " : "";
     const destination = publicAiPilot ? "Cloudflare Workers AI" : aiPilotEndpoint.origin;
-    $("aiAssistNotice").textContent = disclosure + `Send an image and extracted text from page ${pilotPage + 1} to ${destination}. AI Assist can change text tags and their order. You can undo the changes in one step.`;
+    $("aiAssistNotice").textContent = disclosure + `Send rendered page images and extracted text for eligible text on all ${S.pages.length} pages to ${destination}. AI Assist will retag existing text tags and include untagged or artifact-marked text. Lists, tables, figures, and forms are preserved. Nothing changes unless every page is analyzed successfully; then one Undo restores the previous tags.`;
     status.textContent = ""; dialog.showModal();
   });
   $("cancelAiAssist").addEventListener("click", () => dialog.close());
@@ -5529,61 +5591,95 @@ if (aiPilotEndpoint){
     const code = publicAiPilot ? "" : savedInvite || inviteInput.value.trim();
     if (!publicAiPilot && !code){ status.textContent = "Enter your pilot invite code."; inviteInput.focus(); return; }
     const controller = request = new AbortController();
-    const pdf = S.pdf, revision = S.chg, pg = pilotPage;
+    const pdf = S.pdf, revision = S.chg;
     let rendering;
     const cancelRender = () => rendering?.cancel();
     controller.signal.addEventListener("abort", cancelRender, { once:true });
     submit.disabled = changeInvite.disabled = true;
     try {
-      const candidates = aiPageCandidates(pg);
-      if (!candidates.length) throw new Error("This page has no text blocks eligible for AI Assist.");
-      if (candidates.length > 96) throw new Error("This page exceeds the pilot limit of 96 text blocks.");
-      const context = aiHeadingContext(pg);
-      status.textContent = "Preparing the page image…";
+      const candidates = aiDocumentCandidates();
+      if (!candidates.pages.length) throw new Error("No extractable text blocks are available. Scanned pages without selectable text need OCR before AI Assist can tag them.");
       if (hasFixes()) await ensurePreview();
-      const page = await (S.previewPdf && hasFixes() ? S.previewPdf : pdf).getPage(pg + 1);
-      if (controller.signal.aborted) return;
-      const original = page.getViewport({ scale:1 });
-      const vp = page.getViewport({ scale:1280 / Math.max(original.width, original.height) });
-      const canvas = document.createElement("canvas"); canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
-      rendering = page.render({ canvasContext:canvas.getContext("2d"), viewport:vp });
-      await rendering.promise;
-      const image = canvas.toDataURL("image/jpeg", 0.78);
-      const blocks = candidates.map(({ id, current, text, box, node, lineCount }) => ({ id, current, text, box, existing:!!node, lineCount }));
-      status.textContent = "Analyzing the selected page…";
       const headers = { "Content-Type":"application/json" };
       if (code) headers.Authorization = `Bearer ${code}`;
-      const res = await fetch(aiPilotEndpoint, { method:"POST", redirect:"error", referrerPolicy:"no-referrer",
-        headers, body:JSON.stringify({ planVersion:2, image, blocks, context }),
-        signal:AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]) });
-      if (controller.signal.aborted) return;
-      if (res.status === 401 && !publicAiPilot){
-        useInvite(""); inviteInput.focus();
-        throw new Error("That pilot invite code is invalid or has been revoked.");
-      }
-      if (code && (res.ok || res.headers.get("X-Pilot-Invite-Status") === "accepted")) useInvite(code);
-      if (res.status === 429){
-        const reason = (await res.json().catch(() => null))?.code;
-        if (reason === "ip_daily_limit") throw new Error("This internet address has reached its daily AI Assist limit. It resets at midnight UTC.");
-        if (reason === "provider_daily_limit") throw new Error("The pilot has reached Cloudflare’s daily AI allowance. It resets at midnight UTC.");
-        throw new Error("The AI Assist request limit has been reached. Regular Auto-tag is available.");
-      }
-      if (res.status === 502){
-        const reason = (await res.json().catch(() => null))?.code;
-        if (reason === "model_request_failed") throw new Error("Cloudflare couldn’t complete this AI Assist request. Regular Auto-tag is available.");
-        if (reason === "invalid_plan_json" || reason === "invalid_tag_plan"){
-          throw new Error("AI Assist returned a tag plan it couldn’t safely apply. Regular Auto-tag is available.");
+      const analyzed = [];
+      let batch = [], batchBlocks = 0;
+      let precedingHeading = candidates.pages[0].context.precedingHeading;
+      const sendBatch = async pages => {
+        const first = pages[0].index + 1, last = pages.at(-1).index + 1;
+        status.textContent = `Analyzing page${first === last ? "" : "s"} ${first}${first === last ? "" : `–${last}`} of ${S.pages.length}…`;
+        const res = await fetch(aiPilotEndpoint, { method:"POST", redirect:"error", referrerPolicy:"no-referrer",
+          headers, body:JSON.stringify({ planVersion:3, pages }),
+          signal:AbortSignal.any([controller.signal, AbortSignal.timeout(90_000)]) });
+        if (controller.signal.aborted) return;
+        if (res.status === 401 && !publicAiPilot){
+          useInvite(""); inviteInput.focus();
+          throw new Error("That pilot invite code is invalid or has been revoked.");
         }
+        if (code && (res.ok || res.headers.get("X-Pilot-Invite-Status") === "accepted")) useInvite(code);
+        if (res.status === 429){
+          const reason = (await res.json().catch(() => null))?.code;
+          if (reason === "ip_daily_limit") throw new Error("This internet address has reached its daily AI Assist limit. It resets at midnight UTC.");
+          if (reason === "provider_daily_limit") throw new Error("The pilot has reached Cloudflare’s daily AI allowance. It resets at midnight UTC.");
+          throw new Error("The AI Assist request limit has been reached. Regular Auto-tag is available.");
+        }
+        if (res.status === 502){
+          const reason = (await res.json().catch(() => null))?.code;
+          if (reason === "model_request_failed") throw new Error("Cloudflare couldn’t complete this AI Assist request. Regular Auto-tag is available.");
+          if (reason === "invalid_plan_json" || reason === "invalid_tag_plan"){
+            throw new Error("AI Assist returned a tag plan it couldn’t safely apply. Regular Auto-tag is available.");
+          }
+        }
+        if (!res.ok) throw new Error("AI Assist could not analyze the document. Regular Auto-tag is available.");
+        const result = await res.json();
+        if (!Array.isArray(result.pages)) throw new Error("AI Assist returned an incomplete document plan.");
+        analyzed.push(...result.pages);
+        const headings = result.pages.flatMap(page => page.tags)
+          .filter(([, tag]) => /^H[1-6]$/.test(tag));
+        if (headings.length) precedingHeading = headings.at(-1)[1];
+      };
+      const sourcePdf = S.previewPdf && hasFixes() ? S.previewPdf : pdf;
+      for (const candidatePage of candidates.pages){
+        if (controller.signal.aborted) return;
+        status.textContent = `Preparing page ${candidatePage.index + 1} of ${S.pages.length}…`;
+        const pdfPage = await sourcePdf.getPage(candidatePage.index + 1);
+        const original = pdfPage.getViewport({ scale:1 });
+        const vp = pdfPage.getViewport({ scale:1024 / Math.max(original.width, original.height) });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
+        rendering = pdfPage.render({ canvasContext:canvas.getContext("2d"), viewport:vp });
+        await rendering.promise;
+        const pagePayload = {
+          index:candidatePage.index,
+          context:{ direction:candidatePage.context.direction, precedingHeading },
+          blocks:candidatePage.blocks.map(({ id, current, text, box, existing, lineCount }) => ({ id, current, text, box, existing, lineCount })),
+          image:canvas.toDataURL("image/jpeg", 0.68)
+        };
+        canvas.width = canvas.height = 0;
+        rendering = null;
+        const trial = [...batch, pagePayload];
+        const trialBlocks = batchBlocks + pagePayload.blocks.length;
+        const bytes = new Blob([JSON.stringify({ planVersion:3, pages:trial })]).size;
+        if (batch.length && (trial.length > AI_BATCH_PAGES || trialBlocks > AI_BATCH_BLOCKS || bytes > AI_BATCH_BYTES)){
+          await sendBatch(batch);
+          if (controller.signal.aborted) return;
+          batch = [];
+          batchBlocks = 0;
+          pagePayload.context.precedingHeading = precedingHeading;
+        }
+        const singleBytes = new Blob([JSON.stringify({ planVersion:3, pages:[pagePayload] })]).size;
+        if (singleBytes > AI_BATCH_BYTES) throw new Error(`The image for page ${candidatePage.index + 1} is too large to send safely.`);
+        batch.push(pagePayload);
+        batchBlocks += pagePayload.blocks.length;
       }
-      if (!res.ok) throw new Error("AI Assist could not analyze this page. Regular Auto-tag is available.");
-      const result = await res.json();
+      if (batch.length) await sendBatch(batch);
       if (controller.signal.aborted) return;
-      if (S.pdf !== pdf || S.chg !== revision) throw new Error("The document changed during analysis. Try the current page again.");
-      applyAiPlan(candidates, result.tags);
+      if (S.pdf !== pdf || S.chg !== revision) throw new Error("The document changed during analysis. Try again on the current document.");
+      applyAiDocumentPlan(candidates, analyzed);
       dialog.close();
     } catch (error){
       if (!controller.signal.aborted){
-        if (error.name === "TimeoutError") status.textContent = "AI Assist took too long to respond. Try again or use regular Auto-tag.";
+        if (error.name === "TimeoutError") status.textContent = "AI Assist took too long to respond. No tags were changed; try again or use regular Auto-tag.";
         else if (error instanceof TypeError) status.textContent = "The browser couldn’t complete the AI Assist request. Regular Auto-tag is available.";
         else status.textContent = error.message;
       }

@@ -20,6 +20,69 @@ function requestPlan({ existingParagraph = false, sample, run } = {}){
   });
 }
 
+function requestDocument({ pages, run }){
+  const origin = "https://pilot.test";
+  const request = new Request(`${origin}/assist`, {
+    method:"POST",
+    headers:{ Origin:origin, Authorization:"Bearer test-invite" },
+    body:JSON.stringify({ planVersion:3, pages })
+  });
+  return worker.fetch(request, {
+    ALLOWED_ORIGINS:origin, PILOT_KEYS:'["test-invite"]', PILOT_QUOTA_MODE:"provider",
+    AI:{ run:run || (async () => ({ response:{ pages:pages.map(page => ({
+      index:page.index, tags:page.blocks.map(block => [[block.id], "P"])
+    })) } })) }
+  });
+}
+
+const documentPage = (index, blocks) => ({
+  index, context:{ direction:"ltr", precedingHeading:null },
+  image:"data:image/jpeg;base64,/9j/2Q==", blocks
+});
+
+test("analyzes multiple document pages and validates page-local block IDs", async () => {
+  const pages = [
+    documentPage(0, [block("b1", "Soil basics", "P", [0,0,500,40]), block("b2", "Test before fertilizing.", "P", [0,50,500,90])]),
+    documentPage(1, [block("b1", "Questions? Contact your local garden center.", "P", [0,0,600,40])])
+  ];
+  const response = await requestDocument({ pages, run:async (model, input) => {
+    assert.equal(input.messages[1].content.filter(part => part.type === "image_url").length, 2);
+    return { response:{ pages:[
+      { index:1, tags:[[["b1"], "P"]] },
+      { index:0, tags:[[["b1", "b2"], "H1"]] }
+    ] } };
+  } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { pages:[
+    { index:0, tags:[[["b1", "b2"], "H1"]] },
+    { index:1, tags:[[["b1"], "P"]] }
+  ] });
+});
+
+test("rejects incomplete or duplicate document page plans", async () => {
+  const pages = [
+    documentPage(0, [block("b1", "First page", "P", [0,0,500,40])]),
+    documentPage(1, [block("b1", "Second page", "P", [0,0,500,40])])
+  ];
+  for (const responsePages of [
+    [{ index:0, tags:[[["b1"], "P"]] }],
+    [{ index:0, tags:[[["b1"], "P"]] }, { index:0, tags:[[["b1"], "P"]] }]
+  ]){
+    const response = await requestDocument({ pages, run:async () => ({ response:{ pages:responsePages } }) });
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).code, "invalid_tag_plan");
+  }
+});
+
+test("limits document batches by page count and total text blocks", async () => {
+  const tooManyPages = Array.from({ length:5 }, (_, i) =>
+    documentPage(i, [block("b1", `Page ${i}`, "P", [0,0,500,40])]));
+  const tooManyBlocks = [documentPage(0, Array.from({ length:97 }, (_, i) =>
+    block(`b${i+1}`, `Text ${i}`, "P", [0,i,500,i+1])))];
+  assert.equal((await requestDocument({ pages:tooManyPages })).status, 400);
+  assert.equal((await requestDocument({ pages:tooManyBlocks })).status, 400);
+});
+
 test("keeps the grouped heading when a model also groups new paragraph blocks", async () => {
   const response = await requestPlan();
   assert.equal(response.status, 200);
