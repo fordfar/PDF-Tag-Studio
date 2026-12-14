@@ -1,0 +1,13 @@
+{
+  "$schema": "https://www.cloudflare.com/schemas/wrangler.json",
+  "name": "pdf-tag-studio-ai-pilot",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "PilotQuota" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PilotQuota"] }],
+  "assets": { "directory": "./dist", "run_worker_first": ["/assist"] }
+}

@@ -19,3 +19,15 @@ By default, the Worker reserves requests atomically and allows 30 shared request
 Run `node ai-pilot/build-public.mjs <new-directory>` from the repository root. Point the Worker's `assets.directory` at that directory and set `assets.run_worker_first` to `["/assist"]`. Set `PILOT_PUBLIC_ORIGIN` to the Worker's exact HTTPS origin. Store a random string as the `PILOT_IP_HASH_KEY` Worker secret.
 
 The site asks for confirmation before sending each page. Same-origin requests use a daily allowance of 30 pages per IP address, configurable through `PILOT_IP_DAILY_LIMIT`. The counters use a keyed hash of Cloudflare's client IP and reset at midnight UTC. Cloudflare's Workers AI allowance also applies to these requests.
+
+## Deploy from GitHub main
+
+In Cloudflare Workers Builds, connect the existing `pdf-tag-studio-ai-pilot` Worker to the GitHub repository. Set the production branch to `main` and turn off builds for other branches. Use these settings for the build:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `ai-pilot` |
+| Build command | `node build-public.mjs dist` |
+| Deploy command | `npx --yes wrangler@4 deploy --config wrangler.production.jsonc` |
+
+The production configuration keeps the Worker's Cloudflare runtime variables and secrets, including the public origin and daily IP limit. Keep those settings in Cloudflare. The repository configuration supplies the app assets and Worker bindings.
