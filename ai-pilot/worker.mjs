@@ -11,7 +11,7 @@ const TAGGING_INSTRUCTIONS = [
   "Use H1 for the document title and H2–H6 for section headings based on their place in the hierarchy. A heading introduces the content that follows. Use the preceding heading level, when provided, to continue the hierarchy on later pages.",
   "Use P for prose, callouts, badges, course numbers, and other standalone labels. Size, boldface, or all caps alone do not make text a heading. For example, AI above a section about AI can be a heading, while AI beside footer icons is a label.",
   "When groupHeadings is true, group consecutive lines of one heading using their wording, spacing, alignment, and column. For example, Artificial, Intelligence, and For Learning and Design can be three lines of one course title even if the subtitle line is smaller. Keep separate headings or columns separate. Any block with existing:true must be returned on its own.",
-  "Only H1–H6 tags can group multiple blocks. Return one block ID per P tag, even when adjacent blocks continue the same paragraph.",
+  "Only H1–H6 tags can group multiple blocks. A group contains the words of one heading only. When a section starts, put its heading and the paragraphs that follow in separate entries. A block with lineCount greater than one is ineligible for a group. Return one block ID per P tag.",
   "Put tags and the blocks within each tag in logical reading order. Follow the document's reading direction, read each column in sequence, and place captions and callouts near their related content. Boxes use a 0–1000 scale from the top left.",
   "If uncertain, keep blocks separate, keep the current tag for existing blocks, and use P for new blocks. Current tags on new blocks are preliminary guesses.",
   'Return JSON only, for example {"tags":[[["b1","b2"],"H1"],[["b3"],"P"]]}. Use every supplied ID exactly once. When groupHeadings is false, use one ID per tag.'
@@ -46,11 +46,43 @@ function validPage(page){
   return Array.isArray(blocks) && blocks.length >= 1 && blocks.length <= MAX_BLOCKS &&
     blocks.every((b, i) => b?.id === `b${i + 1}` && typeof b.text === "string" && b.text.trim() && b.text.length <= 320 &&
       typeof b.current === "string" && ROLE.test(b.current) && Array.isArray(b.box) && b.box.length === 4 &&
-      b.box.every(p => Number.isInteger(p) && p >= 0 && p <= 1000) && (!grouped || typeof b.existing === "boolean"));
+      b.box.every(p => Number.isInteger(p) && p >= 0 && p <= 1000) && (!grouped || typeof b.existing === "boolean") &&
+      (b.lineCount === undefined || (Number.isSafeInteger(b.lineCount) && b.lineCount >= 1)));
+}
+
+function headingLine(block){
+  const words = block.text.trim().split(/\s+/);
+  return (block.lineCount ?? 1) === 1 &&
+    (HEADING.test(block.current) || (words.length <= 12 && !/[.!?;]$/.test(block.text.trim())));
+}
+
+function adjacentHeadingLines(first, next, pageBlocks){
+  const [left, top, right, bottom] = first.box;
+  const [nextLeft, nextTop, nextRight, nextBottom] = next.box;
+  const height = bottom - top, nextHeight = nextBottom - nextTop;
+  const gap = nextTop - bottom;
+  const overlapLeft = Math.max(left, nextLeft), overlapRight = Math.min(right, nextRight);
+  const aligned = Math.min(Math.abs(nextLeft - left), Math.abs(nextRight - right),
+    Math.abs(nextLeft + nextRight - left - right) / 2) <= 20;
+  if (!aligned || overlapRight <= overlapLeft || nextTop <= top || nextHeight > height * 1.6 ||
+      gap < -height * 0.2 || gap > height * 0.7) return false;
+  return !pageBlocks.some(block => block.box[1] > top && block.box[1] < nextTop &&
+    block.box[0] < overlapRight && block.box[2] > overlapLeft);
+}
+
+function normalizeHeadingGroup(members, tag, pageBlocks){
+  const first = members[0];
+  let length = headingLine(first) ? 1 : 0;
+  while (length > 0 && length < members.length && headingLine(members[length]) &&
+    adjacentHeadingLines(members[length - 1], members[length], pageBlocks)) length++;
+
+  // Keep only the consecutive heading lines. Restore each remaining block as its own tag in the model's order.
+  const heading = length ? [[members.slice(0, length).map(block => block.id), tag]] : [];
+  return heading.concat(members.slice(length).map(block => [[block.id], headingLine(block) ? block.current : "P"]));
 }
 
 function parseTags(output, blocks, grouped){
-  const result = output.response ?? output.choices?.[0]?.message?.content;
+  const result = output?.response ?? output?.choices?.[0]?.message?.content;
   const tags = (typeof result === "string" ? JSON.parse(result) : result)?.tags;
   const remaining = new Map(blocks.map(block => [block.id, block]));
   if (!Array.isArray(tags) || !tags.length || tags.length > blocks.length) throw new Error("Invalid tags");
@@ -61,13 +93,13 @@ function parseTags(output, blocks, grouped){
     if (!ids.length || typeof tag !== "string" || !ROLE.test(tag)) throw new Error("Invalid tag");
     const merging = ids.length > 1;
     if (merging && !grouped) throw new Error("Invalid tag group");
-    for (const id of ids){
+    const members = ids.map(id => {
       const block = remaining.get(id);
       if (!block || (merging && block.existing)) throw new Error("Invalid block in tag");
       remaining.delete(id);
-    }
-    // Keep model-suggested paragraphs as separate blocks so a valid heading plan still applies.
-    if (merging && tag === "P") return ids.map(id => [[id], tag]);
+      return block;
+    });
+    if (merging) return tag === "P" ? ids.map(id => [[id], tag]) : normalizeHeadingGroup(members, tag, blocks);
     return [[grouped ? ids : ids[0], tag]];
   });
   if (remaining.size) throw new Error("Incomplete tags");
@@ -157,10 +189,11 @@ export default {
       if (!reserved.ok) return reply(503, { error:"The pilot quota could not be checked." });
     }
 
+    const grouped = page.planVersion === 2;
+    const layout = { groupHeadings:grouped, context:grouped ? page.context : null, blocks:page.blocks };
+    let result;
     try {
-      const grouped = page.planVersion === 2;
-      const layout = { groupHeadings:grouped, context:grouped ? page.context : null, blocks:page.blocks };
-      const result = await env.AI.run(MODEL, {
+      result = await env.AI.run(MODEL, {
         messages:[
           { role:"system", content:TAGGING_INSTRUCTIONS },
           { role:"user", content:[
@@ -172,12 +205,17 @@ export default {
         max_tokens:2400,
         temperature:0
       });
-      return reply(200, { tags:parseTags(result, page.blocks, grouped) });
     } catch (error){
       if (String(error?.code) === "3036" || /\b3036\b|daily free allocation/i.test(error?.message || "")){
         return reply(429, { code:"provider_daily_limit", error:"Cloudflare's daily AI allowance has been reached." });
       }
-      return reply(502, { error:"The vision model did not return a usable tag plan." });
+      return reply(502, { code:"model_request_failed", error:"Cloudflare could not complete the AI request." });
+    }
+    try {
+      return reply(200, { tags:parseTags(result, page.blocks, grouped) });
+    } catch (error){
+      const code = error instanceof SyntaxError ? "invalid_plan_json" : "invalid_tag_plan";
+      return reply(502, { code, error:"AI Assist did not return a tag plan it could safely apply." });
     }
   }
 };
