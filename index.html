@@ -687,8 +687,10 @@ const getDoc = async o => { await workerReady; return pdfjsLib.getDocument({ ver
 const L = window.PDFLib;
 const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFRawStream, PDFString, PDFHexString, StandardFonts, rgb } = L;
 const $ = id => document.getElementById(id);
+const publicAiPilot = document.querySelector('meta[name="ai-pilot"]')?.content === "same-origin";
 const aiPilotEndpoint = (() => {
   try {
+    if (publicAiPilot) return new URL("/assist", location.href);
     const url = new URL(new URLSearchParams(location.search).get("ai-pilot"));
     if (url.username || url.password || url.pathname !== "/assist") return null;
     return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)) ? url : null;
@@ -5452,8 +5454,11 @@ if (aiPilotEndpoint){
       else sessionStorage.removeItem(inviteStorageKey);
     } catch {} // The invite still works in memory if session storage is unavailable.
   }
-  try { useInvite(sessionStorage.getItem(inviteStorageKey) || ""); } catch {}
-  changeInvite.addEventListener("click", () => { useInvite(""); status.textContent = ""; inviteInput.focus(); });
+  if (publicAiPilot) inviteField.hidden = inviteInput.disabled = true;
+  else {
+    try { useInvite(sessionStorage.getItem(inviteStorageKey) || ""); } catch {}
+    changeInvite.addEventListener("click", () => { useInvite(""); status.textContent = ""; inviteInput.focus(); });
+  }
   $("aiAssistBtn").hidden = false;
   if (mock) $("aiAssistTitle").textContent = "AI Assist mock pilot";
   $("importPrivacy").textContent = "Your PDF stays in this browser. Optional AI Assist can send a page image and text for analysis.";
@@ -5461,7 +5466,8 @@ if (aiPilotEndpoint){
     if (!$("busy").hidden || dialog.open) return;
     pilotPage = S.cur;
     const disclosure = mock ? "This preview uses simulated responses and a two-request quota. " : "";
-    $("aiAssistNotice").textContent = disclosure + `Send an image and extracted text from page ${pilotPage + 1} to ${aiPilotEndpoint.origin}. AI Assist can change text tags and their order. You can undo the changes in one step.`;
+    const destination = publicAiPilot ? "Cloudflare Workers AI" : aiPilotEndpoint.origin;
+    $("aiAssistNotice").textContent = disclosure + `Send an image and extracted text from page ${pilotPage + 1} to ${destination}. AI Assist can change text tags and their order. You can undo the changes in one step.`;
     status.textContent = ""; dialog.showModal();
   });
   $("cancelAiAssist").addEventListener("click", () => dialog.close());
@@ -5469,8 +5475,8 @@ if (aiPilotEndpoint){
   $("aiAssistForm").addEventListener("submit", async e => {
     e.preventDefault();
     if (request) return;
-    const code = savedInvite || inviteInput.value.trim();
-    if (!code){ status.textContent = "Enter your pilot invite code."; inviteInput.focus(); return; }
+    const code = publicAiPilot ? "" : savedInvite || inviteInput.value.trim();
+    if (!publicAiPilot && !code){ status.textContent = "Enter your pilot invite code."; inviteInput.focus(); return; }
     const controller = request = new AbortController();
     const pdf = S.pdf, revision = S.chg, pg = pilotPage;
     let rendering;
@@ -5494,16 +5500,23 @@ if (aiPilotEndpoint){
       const image = canvas.toDataURL("image/jpeg", 0.78);
       const blocks = candidates.map(({ id, current, text, box, node }) => ({ id, current, text, box, existing:!!node }));
       status.textContent = "Analyzing the selected page…";
+      const headers = { "Content-Type":"application/json" };
+      if (code) headers.Authorization = `Bearer ${code}`;
       const res = await fetch(aiPilotEndpoint, { method:"POST", redirect:"error", referrerPolicy:"no-referrer",
-        headers:{ "Content-Type":"application/json", Authorization:`Bearer ${code}` },
-        body:JSON.stringify({ planVersion:2, image, blocks, context }), signal:AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) });
+        headers, body:JSON.stringify({ planVersion:2, image, blocks, context }),
+        signal:AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]) });
       if (controller.signal.aborted) return;
-      if (res.status === 401){
+      if (res.status === 401 && !publicAiPilot){
         useInvite(""); inviteInput.focus();
         throw new Error("That pilot invite code is invalid or has been revoked.");
       }
-      if (res.ok || res.headers.get("X-Pilot-Invite-Status") === "accepted") useInvite(code);
-      if (res.status === 429) throw new Error("The daily AI Assist limit has been reached. Regular Auto-tag is available.");
+      if (code && (res.ok || res.headers.get("X-Pilot-Invite-Status") === "accepted")) useInvite(code);
+      if (res.status === 429){
+        const reason = (await res.json().catch(() => null))?.code;
+        if (reason === "ip_daily_limit") throw new Error("This internet address has reached its daily AI Assist limit. It resets at midnight UTC.");
+        if (reason === "provider_daily_limit") throw new Error("The pilot has reached Cloudflare’s daily AI allowance. It resets at midnight UTC.");
+        throw new Error("The AI Assist request limit has been reached. Regular Auto-tag is available.");
+      }
       if (!res.ok) throw new Error("AI Assist could not analyze this page. Regular Auto-tag is available.");
       const result = await res.json();
       if (controller.signal.aborted) return;
@@ -5511,9 +5524,11 @@ if (aiPilotEndpoint){
       applyAiPlan(candidates, result.tags);
       dialog.close();
     } catch (error){
-      if (!controller.signal.aborted) status.textContent = error.name === "TimeoutError" || error instanceof TypeError
-        ? "The AI Assist service is unavailable. Regular Auto-tag is available."
-        : error.message;
+      if (!controller.signal.aborted){
+        if (error.name === "TimeoutError") status.textContent = "AI Assist took too long to respond. Try again or use regular Auto-tag.";
+        else if (error instanceof TypeError) status.textContent = "The browser couldn’t complete the AI Assist request. Regular Auto-tag is available.";
+        else status.textContent = error.message;
+      }
     } finally {
       controller.signal.removeEventListener("abort", cancelRender);
       request = null; submit.disabled = changeInvite.disabled = false;

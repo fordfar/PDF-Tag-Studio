@@ -1,4 +1,5 @@
 const MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+const UTC_DAY_MS = 86_400_000;
 const MAX_REQUEST_BYTES = 900_000;
 const MAX_BLOCKS = 96;
 const ROLE = /^(?:P|H[1-6])$/;
@@ -78,13 +79,23 @@ function limit(value, fallback){
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
+const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+
+async function addressBucket(address, secret){
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name:"HMAC", hash:"SHA-256" }, false, ["sign"]);
+  return "ip:" + hex(await crypto.subtle.sign("HMAC", key, encoder.encode(address)));
+}
+
 // One durable object atomically reserves a request before either quota can be spent.
 export class PilotQuota {
   constructor(state, env){ this.storage = state.storage; this.env = env; }
   async fetch(request){
     const { tester } = await request.json();
-    const day = Math.floor(Date.now() / 86_400_000);
-    const shared = limit(this.env.DAILY_LIMIT, 30), personal = limit(this.env.TESTER_DAILY_LIMIT, 5);
+    const day = Math.floor(Date.now() / UTC_DAY_MS);
+    const isIpQuota = new URL(request.url).pathname === "/reserve-ip";
+    const shared = isIpQuota ? limit(this.env.PILOT_IP_DAILY_LIMIT, 30) : limit(this.env.DAILY_LIMIT, 30);
+    const personal = isIpQuota ? shared : limit(this.env.TESTER_DAILY_LIMIT, 5);
     const allowed = await this.storage.transaction(async tx => {
       const stored = await tx.get("usage");
       const usage = stored?.day === day ? stored : { day, total:0, testers:{} };
@@ -101,38 +112,48 @@ export class PilotQuota {
 
 export default {
   async fetch(request, env){
+    const url = new URL(request.url);
     const origin = request.headers.get("Origin");
-    if (!origin || !(env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).includes(origin)){
+    const publicPilot = origin === url.origin && origin === env.PILOT_PUBLIC_ORIGIN;
+    if (!publicPilot && (!origin || !(env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).includes(origin))){
       return new Response(null, { status:403 });
     }
     const headers = { ...CORS, "Access-Control-Allow-Origin":origin, "Cache-Control":"no-store" };
     const reply = (status, body) => Response.json(body, { status, headers });
-    if (new URL(request.url).pathname !== "/assist") return reply(404, { error:"Unknown endpoint." });
+    if (url.pathname !== "/assist") return reply(404, { error:"Unknown endpoint." });
     if (request.method === "OPTIONS") return new Response(null, { status:204, headers });
     if (request.method !== "POST") return reply(405, { error:"Use POST." });
 
-    let keys;
-    try { keys = JSON.parse(env.PILOT_KEYS || "[]"); } catch { return reply(503, { error:"Pilot setup is incomplete." }); }
-    if (keys && typeof keys === "object" && !Array.isArray(keys)) keys = Object.values(keys);
     const token = request.headers.get("Authorization")?.slice(7);
-    if (!request.headers.get("Authorization")?.startsWith("Bearer ") || !token || token.length > 128 ||
-        !Array.isArray(keys) || !keys.includes(token)) return reply(401, { error:"An active pilot invite code is required." });
-    headers["X-Pilot-Invite-Status"] = "accepted";
+    if (!publicPilot){
+      let keys;
+      try { keys = JSON.parse(env.PILOT_KEYS || "[]"); } catch { return reply(503, { error:"Pilot setup is incomplete." }); }
+      if (keys && typeof keys === "object" && !Array.isArray(keys)) keys = Object.values(keys);
+      if (!request.headers.get("Authorization")?.startsWith("Bearer ") || !token || token.length > 128 ||
+          !Array.isArray(keys) || !keys.includes(token)) return reply(401, { error:"An active pilot invite code is required." });
+      headers["X-Pilot-Invite-Status"] = "accepted";
+    }
 
     let page;
     try { page = await readPilotPage(request); }
     catch (error){ return reply(error instanceof RangeError ? 413 : 400, { error:"The page payload could not be read." }); }
     if (!validPage(page)) return reply(400, { error:"The page or candidate text is outside the pilot limits." });
 
-    if (env.PILOT_QUOTA_MODE !== "provider"){
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-      const tester = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    if (publicPilot || env.PILOT_QUOTA_MODE !== "provider"){
+      const address = request.headers.get("CF-Connecting-IP");
+      if (publicPilot && (!address || !env.PILOT_IP_HASH_KEY)) return reply(503, { error:"The pilot quota could not be checked." });
       let reserved;
       try {
-        const budget = env.QUOTA.get(env.QUOTA.idFromName("daily"));
-        reserved = await budget.fetch("https://quota/reserve", { method:"POST", body:JSON.stringify({ tester }) });
+        const bucket = publicPilot ? await addressBucket(address, env.PILOT_IP_HASH_KEY) : "daily";
+        const tester = publicPilot ? "ip" : hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
+        const budget = env.QUOTA.get(env.QUOTA.idFromName(bucket));
+        const route = publicPilot ? "https://quota/reserve-ip" : "https://quota/reserve";
+        reserved = await budget.fetch(route, { method:"POST", body:JSON.stringify({ tester }) });
       } catch { return reply(503, { error:"The pilot quota could not be checked." }); }
-      if (reserved.status === 429) return reply(429, { error:"The daily AI Assist limit has been reached." });
+      if (reserved.status === 429){
+        headers["Retry-After"] = String(Math.ceil((UTC_DAY_MS - Date.now() % UTC_DAY_MS) / 1000));
+        return reply(429, { code:publicPilot ? "ip_daily_limit" : "pilot_daily_limit", error:"The daily AI Assist limit has been reached." });
+      }
       if (!reserved.ok) return reply(503, { error:"The pilot quota could not be checked." });
     }
 
@@ -152,7 +173,10 @@ export default {
         temperature:0
       });
       return reply(200, { tags:parseTags(result, page.blocks, grouped) });
-    } catch {
+    } catch (error){
+      if (String(error?.code) === "3036" || /\b3036\b|daily free allocation/i.test(error?.message || "")){
+        return reply(429, { code:"provider_daily_limit", error:"Cloudflare's daily AI allowance has been reached." });
+      }
       return reply(502, { error:"The vision model did not return a usable tag plan." });
     }
   }
